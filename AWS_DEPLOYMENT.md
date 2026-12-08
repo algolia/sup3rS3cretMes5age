@@ -320,7 +320,7 @@ cat > task-definition.json << EOF
       "environment": [
         {
           "name": "VAULT_DEV_ROOT_TOKEN_ID",
-          "value": "supersecret"
+          "value": "<GENERATE_RANDOM_TOKEN_FOR_DEV_ONLY>"
         },
         {
           "name": "VAULT_DEV_LISTEN_ADDRESS",
@@ -371,7 +371,7 @@ cat > task-definition.json << EOF
         },
         {
           "name": "VAULT_TOKEN",
-          "value": "supersecret"
+          "value": "<INJECT_LEAST_PRIVILEGE_VAULT_TOKEN_VIA_SECRETS_MANAGER>"
         },
         {
           "name": "SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS",
@@ -499,10 +499,13 @@ eksctl create cluster \
 helm repo add hashicorp https://helm.releases.hashicorp.com
 helm repo update
 
-# Install Vault
-helm install vault hashicorp/vault \
-    --set "server.dev.enabled=true" \
-    --set "server.dev.devRootToken=supersecret"
+# Install Vault (for production, disable dev mode, use persistent storage/auto-unseal,
+# and provision a least-privilege token with deploy/vault-policy.hcl)
+helm install vault hashicorp/vault
+
+# Create a Kubernetes Secret holding a dedicated least-privilege Vault token
+kubectl create secret generic vault-token \
+    --from-literal=token="<YOUR_LEAST_PRIVILEGE_VAULT_TOKEN>"
 
 # Deploy sup3rS3cretMes5age using the provided Helm chart
 cd sup3rS3cretMes5age/deploy/charts/supersecretmessage
@@ -511,8 +514,8 @@ cd sup3rS3cretMes5age/deploy/charts/supersecretmessage
 helm install sup3rs3cretmes5age . \
     --set image.repository=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/sup3rs3cretmes5age \
     --set image.tag=latest \
-    --set vault.address=http://vault:8200 \
-    --set vault.token=supersecret
+    --set config.vault.address=http://vault:8200 \
+    --set config.vault.token_secret.name=vault-token
 
 # Create ingress for external access
 kubectl apply -f - << EOF
