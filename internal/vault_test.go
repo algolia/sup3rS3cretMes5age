@@ -1,20 +1,27 @@
 package internal
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/vault/api"
 	vaulthttp "github.com/hashicorp/vault/http"
 	hashivault "github.com/hashicorp/vault/vault"
+	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func createTestVault(t *testing.T) (net.Listener, *api.Client) {
@@ -661,4 +668,227 @@ func TestTokenFromCreateResponse(t *testing.T) {
 			assert.Equal(t, tt.wantTok, tok)
 		})
 	}
+}
+
+// syncBuffer is a goroutine-safe log sink: renewal goroutines started by
+// other tests may log concurrently while a test reads the captured output.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// captureLog redirects the standard logger for the duration of the test.
+func captureLog(t *testing.T) *syncBuffer {
+	t.Helper()
+	buf := &syncBuffer{}
+	prevOut, prevFlags := log.Writer(), log.Flags()
+	log.SetOutput(buf)
+	t.Cleanup(func() {
+		log.SetOutput(prevOut)
+		log.SetFlags(prevFlags)
+	})
+	return buf
+}
+
+// countingVault is a fake Vault that records every request and answers 403
+// (the response Vault gives for an unknown or exhausted one-time token).
+func countingVault(t *testing.T) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"errors":["permission denied"]}`))
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &calls
+}
+
+// TestGetRejectsServiceToken pins the guardrail: a caller submitting the
+// service's own Vault token must be rejected before any Vault request, with
+// an error that never carries the token. Both the explicitly configured
+// token and the VAULT_TOKEN fallback are covered.
+func TestGetRejectsServiceToken(t *testing.T) {
+	const serviceToken = "hvs.SERVICETOKEN00000000000"
+	srv, calls := countingVault(t)
+
+	t.Run("configured token", func(t *testing.T) {
+		v := vault{address: srv.URL, prefix: "cubbyhole/", token: serviceToken}
+		_, err := v.Get(serviceToken)
+		require.ErrorIs(t, err, errServiceTokenSubmitted)
+		assert.NotContains(t, err.Error(), serviceToken)
+		assert.Zero(t, calls.Load(), "the service token must be rejected without calling Vault")
+	})
+
+	t.Run("VAULT_TOKEN fallback", func(t *testing.T) {
+		t.Setenv(api.EnvVaultToken, serviceToken)
+		v := vault{address: srv.URL, prefix: "cubbyhole/"}
+		_, err := v.Get(serviceToken)
+		require.ErrorIs(t, err, errServiceTokenSubmitted)
+		assert.Zero(t, calls.Load())
+	})
+
+	t.Run("other tokens still reach Vault", func(t *testing.T) {
+		v := vault{address: srv.URL, prefix: "cubbyhole/", token: serviceToken}
+		_, err := v.Get("hvs.OTHERTOKEN0000000000000000")
+		require.Error(t, err)
+		assert.NotErrorIs(t, err, errServiceTokenSubmitted)
+		assert.Equal(t, int32(1), calls.Load())
+	})
+}
+
+// TestGetSecretWithServiceTokenMatchesNotFoundWireResponse pins the
+// zero-oracle property end to end: GET /secret with the service token must
+// produce the byte-identical 404 a consumed/unknown token produces, and must
+// not reach Vault.
+func TestGetSecretWithServiceTokenMatchesNotFoundWireResponse(t *testing.T) {
+	// Matches tokenRegex, so the request passes format validation and
+	// reaches the store.
+	const serviceToken = "hvs.CABAAAAAAQAAAAAAAAAASVCT"
+	const unknownToken = "hvs.CABAAAAAAQAAAAAAAAAAUNKN"
+	srv, calls := countingVault(t)
+
+	store := vault{address: srv.URL, prefix: "cubbyhole/", token: serviceToken}
+	server := NewServer(conf{
+		HttpBindingAddress: ":8080",
+		VaultPrefix:        "cubbyhole/",
+		AllowedOrigins:     []string{"*"},
+	}, NewSecretHandlers(store))
+
+	get := func(token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/secret?token="+token, nil)
+		rec := httptest.NewRecorder()
+		server.handler().ServeHTTP(rec, req)
+		return rec
+	}
+
+	svc := get(serviceToken)
+	assert.Zero(t, calls.Load(), "the service token must not reach Vault")
+
+	unknown := get(unknownToken)
+	assert.Equal(t, int32(1), calls.Load(), "an ordinary token must reach Vault")
+
+	const wantBody = "{\"message\":\"secret not found or already consumed\"}\n"
+	assert.Equal(t, http.StatusNotFound, svc.Code)
+	assert.Equal(t, wantBody, svc.Body.String())
+	assert.Equal(t, unknown.Code, svc.Code)
+	assert.Equal(t, unknown.Body.String(), svc.Body.String())
+	assert.Equal(t, unknown.Header().Get(echo.HeaderContentType), svc.Header().Get(echo.HeaderContentType))
+}
+
+// TestTokenSecurityWarnings pins the warning classification and that no
+// message ever carries the token value.
+func TestTokenSecurityWarnings(t *testing.T) {
+	lookup := func(policies interface{}) *api.Secret {
+		return &api.Secret{Data: map[string]interface{}{"policies": policies}}
+	}
+	tests := []struct {
+		name     string
+		token    string
+		lookup   *api.Secret
+		wantRoot bool
+		wantDev  bool
+	}{
+		{"root policy", "hvs.RANDOMTOKEN00000000000000", lookup([]interface{}{"root"}), true, false},
+		{"root policy as []string", "hvs.RANDOMTOKEN00000000000000", lookup([]string{"default", "root"}), true, false},
+		{"dev default supersecret", "supersecret", lookup([]interface{}{"default"}), false, true},
+		{"dev default root", "root", lookup([]interface{}{"default"}), false, true},
+		{"dev default dev-only-token", "dev-only-token", lookup([]interface{}{"default"}), false, true},
+		{"dev default with root policy", "supersecret", lookup([]interface{}{"root"}), true, true},
+		{"least-privilege token", "hvs.RANDOMTOKEN00000000000000", lookup([]interface{}{"default", "supersecretmessage"}), false, false},
+		{"prefix of a dev default is not a match", "supersecre", lookup(nil), false, false},
+		{"nil lookup", "hvs.RANDOMTOKEN00000000000000", nil, false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			warnings := tokenSecurityWarnings(tt.token, tt.lookup)
+			joined := strings.Join(warnings, "\n")
+			assert.Equal(t, tt.wantRoot, strings.Contains(joined, "root policy"))
+			assert.Equal(t, tt.wantDev, strings.Contains(joined, "dev-mode default"))
+			for _, w := range warnings {
+				assert.NotContains(t, w, tt.token, "warnings must never contain the token")
+			}
+		})
+	}
+}
+
+// workerToken creates a renewable least-privilege token (optionally with a
+// fixed ID) that passes every boot check.
+func workerToken(t *testing.T, c *api.Client, id string) string {
+	t.Helper()
+	policy := `
+path "auth/token/create" { capabilities = ["update"] }
+path "secret/test/*" { capabilities = ["create", "read", "update"] }`
+	require.NoError(t, c.Sys().PutPolicy("worker", policy))
+	secret, err := c.Auth().Token().Create(&api.TokenCreateRequest{
+		ID:        id,
+		Policies:  []string{"worker"},
+		Renewable: boolPtr(true),
+	})
+	require.NoError(t, err)
+	return secret.Auth.ClientToken
+}
+
+// TestNewVaultWarnsOnRootToken pins the boot warning for a root token while
+// keeping boot non-fatal.
+func TestNewVaultWarnsOnRootToken(t *testing.T) {
+	ln, c := createTestVault(t)
+	defer func() { _ = ln.Close() }()
+	logs := captureLog(t)
+
+	_, err := NewVault(t.Context(), c.Address(), "secret/test/", c.Token())
+	require.NoError(t, err, "a root token must still boot (warning only)")
+
+	out := logs.String()
+	assert.Contains(t, out, "warning: the configured VAULT_TOKEN has the root policy")
+	assert.Contains(t, out, "deploy/vault-policy.hcl")
+	assert.NotContains(t, out, c.Token(), "the token value must never be logged")
+}
+
+// TestNewVaultWarnsOnDevDefaultToken pins the boot warning for a well-known
+// dev token: the token here is least-privilege, so only the dev-default
+// warning fires — and the raw value must not reach the logs.
+func TestNewVaultWarnsOnDevDefaultToken(t *testing.T) {
+	ln, c := createTestVault(t)
+	defer func() { _ = ln.Close() }()
+	token := workerToken(t, c, "supersecret")
+	require.Equal(t, "supersecret", token)
+	logs := captureLog(t)
+
+	_, err := NewVault(t.Context(), c.Address(), "secret/test/", token)
+	require.NoError(t, err, "a dev-default token must still boot (warning only)")
+
+	out := logs.String()
+	assert.Contains(t, out, "warning: the configured VAULT_TOKEN matches a well-known Vault dev-mode default")
+	assert.NotContains(t, out, "root policy")
+	assert.NotContains(t, out, "supersecret", "the token value must never be logged")
+}
+
+// TestNewVaultNoWarningForLeastPrivilegeToken is the negative case: a normal
+// non-root, non-default token boots without any security warning.
+func TestNewVaultNoWarningForLeastPrivilegeToken(t *testing.T) {
+	ln, c := createTestVault(t)
+	defer func() { _ = ln.Close() }()
+	token := workerToken(t, c, "")
+	logs := captureLog(t)
+
+	_, err := NewVault(t.Context(), c.Address(), "secret/test/", token)
+	require.NoError(t, err)
+
+	out := logs.String()
+	assert.NotContains(t, out, "warning:")
+	assert.NotContains(t, out, token)
 }
