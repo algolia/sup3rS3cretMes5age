@@ -90,14 +90,17 @@ open http://localhost:8082
 
 The service will start with:
 - **Application**: http://localhost:8082
-- **Vault dev server**: In-memory storage with token `supersecret`
+- **Vault dev server**: In-memory storage with an ephemeral randomly generated token (never use dev mode or root tokens in production — see [`deploy/vault-policy.hcl`](deploy/vault-policy.hcl))
 
 ### Alternative: Local Build
 
 ```bash
+# Generate an ephemeral local dev token
+export VAULT_DEV_TOKEN="$(openssl rand -hex 24)"
+
 # Start Vault dev server
 docker run -d --name vault-dev -p 8200:8200 \
-  -e VAULT_DEV_ROOT_TOKEN_ID=supersecret \
+  -e VAULT_DEV_ROOT_TOKEN_ID="$VAULT_DEV_TOKEN" \
   -e VAULT_DEV_LISTEN_ADDRESS=0.0.0.0:8200 \
   hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
 
@@ -107,7 +110,7 @@ go build -o sup3rs3cret cmd/sup3rS3cretMes5age/main.go
 # Run from web/ so the static/ directory (pages, locales, assets) resolves
 cd web
 VAULT_ADDR=http://localhost:8200 \
-VAULT_TOKEN=supersecret \
+VAULT_TOKEN="$VAULT_DEV_TOKEN" \
 SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS=":8080" \
 ../sup3rs3cret
 ```
@@ -128,6 +131,8 @@ make clean       # Remove containers
 #### Using Docker Compose Directly
 
 ```bash
+export VAULT_DEV_ROOT_TOKEN_ID="$(openssl rand -hex 24)"
+export VAULT_TOKEN="$VAULT_DEV_ROOT_TOKEN_ID"
 docker compose -f deploy/docker-compose.yml up --build -d
 ```
 
@@ -313,6 +318,7 @@ o secret-file.txt
   * for a **renewable** token: `update` on `auth/token/renew-self` — to renew the lease.
   The token must also be either **renewable** or **non-expiring** (no TTL): a non-renewable token with a finite TTL is rejected at startup, because it would silently expire while the server is running with no lease monitoring to catch it. The token must have **unlimited uses** (`num_uses` 0 or unset): the startup checks themselves consume uses, and an exhausted token would make every request fail.
   `lookup-self`/`renew-self` access normally comes from Vault's `default` policy. `sys/capabilities-self` is optional: when denied, the startup check is skipped with a warning instead of blocking a possibly-valid deployment.
+  A ready-to-use least-privilege policy is provided in [`deploy/vault-policy.hcl`](deploy/vault-policy.hcl). Avoid using a Vault root token or well-known dev defaults — the service logs a startup warning if either is detected.
 * `SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS`: HTTP binding address (e.g. `:80`).
 * `SUPERSECRETMESSAGE_HTTPS_BINDING_ADDRESS`: HTTPS binding address (e.g. `:443`).
 * `SUPERSECRETMESSAGE_HTTPS_REDIRECT_ENABLED`: whether to enable HTTPS redirection or not (e.g. `true`).

@@ -2,6 +2,7 @@ package internal
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -65,6 +67,12 @@ func NewVault(ctx context.Context, address string, prefix string, token string) 
 	if err != nil {
 		return nil, fmt.Errorf("vault client initialization failed: %w", err)
 	}
+	// Pin the effective service token (it may come from VAULT_TOKEN or the
+	// token helper rather than the argument) so Get can always recognise
+	// and reject it when a caller submits it as a one-time token.
+	if v.token == "" {
+		v.token = c.Token()
+	}
 
 	// Boot validation (lookup + capability checks) must not hang forever on
 	// a Vault that accepts connections but stops responding — a hung boot
@@ -87,6 +95,12 @@ func NewVault(ctx context.Context, address string, prefix string, token string) 
 	renewable, _, err := validateBootLookup(lookup)
 	if err != nil {
 		return nil, err
+	}
+	// Insecure-but-working tokens only warn: failing boot here would turn an
+	// upgrade into an outage for deployments that still run a root or dev
+	// token. The messages never include the token value.
+	for _, w := range tokenSecurityWarnings(v.token, lookup) {
+		log.Printf("warning: %s", w)
 	}
 	if err := v.verifyCapabilities(bootCtx, c); err != nil {
 		return nil, err
@@ -381,6 +395,9 @@ func (v vault) writeMsgToVault(token, msg string) error {
 // This consumes the second (final) use of the two-use token, automatically
 // deleting both the message and the token from Vault, ensuring one-time access.
 func (v vault) Get(token string) (msg string, err error) {
+	if err := v.rejectServiceToken(token); err != nil {
+		return "", err
+	}
 	c, err := v.newVaultClientWithToken(token)
 	if err != nil {
 		return "", err
@@ -402,6 +419,85 @@ func (v vault) Get(token string) (msg string, err error) {
 		return "", fmt.Errorf("vault returned a secret without a readable message")
 	}
 	return msg, nil
+}
+
+// errServiceTokenSubmitted is returned by Get when the caller-supplied token
+// is the service's own Vault token. The handler maps it to the same 404 as
+// any other retrieval failure, so the wire response carries no oracle; the
+// message is constant and never contains the token.
+var errServiceTokenSubmitted = errors.New("rejected retrieval: caller-supplied token matches the service Vault token")
+
+// serviceToken returns the token the service authenticates with: the
+// configured one, falling back to VAULT_TOKEN for a vault built without
+// NewVault (which pins the effective token itself).
+func (v vault) serviceToken() string {
+	if v.token != "" {
+		return v.token
+	}
+	return os.Getenv(api.EnvVaultToken)
+}
+
+// rejectServiceToken refuses a caller-supplied token equal to the service
+// token before any Vault call is made: reading "<prefix><token>" with the
+// service's own (long-lived, broadly privileged) token would act on the
+// service's storage instead of a one-time secret. The comparison is constant
+// time so response timing cannot be used to probe the service token
+// byte-by-byte.
+func (v vault) rejectServiceToken(token string) error {
+	service := v.serviceToken()
+	if service == "" {
+		return nil
+	}
+	if subtle.ConstantTimeCompare([]byte(token), []byte(service)) == 1 {
+		return errServiceTokenSubmitted
+	}
+	return nil
+}
+
+// wellKnownDevTokens are root token IDs commonly used with Vault dev mode
+// (docs, compose files, tutorials). A service token equal to one of them is
+// guessable by anyone.
+var wellKnownDevTokens = []string{"supersecret", "root", "dev-only-token"}
+
+// tokenSecurityWarnings returns operator warnings for a service token that
+// works but is unsafe: one carrying the root policy, or one equal to a
+// well-known dev-mode default. The returned messages never contain the token
+// value.
+func tokenSecurityWarnings(token string, lookup *api.Secret) []string {
+	var warnings []string
+	if lookup != nil && hasRootPolicy(lookup.Data["policies"]) {
+		warnings = append(warnings, "the configured VAULT_TOKEN has the root policy; "+
+			"use a dedicated least-privilege token (see deploy/vault-policy.hcl)")
+	}
+	isDevDefault := 0
+	for _, dev := range wellKnownDevTokens {
+		isDevDefault |= subtle.ConstantTimeCompare([]byte(token), []byte(dev))
+	}
+	if isDevDefault == 1 {
+		warnings = append(warnings, "the configured VAULT_TOKEN matches a well-known Vault dev-mode default; "+
+			"never use dev mode or a guessable token outside local development")
+	}
+	return warnings
+}
+
+// hasRootPolicy reports whether a LookupSelf policies field contains "root".
+// The API client decodes it as []interface{}; []string is accepted too.
+func hasRootPolicy(raw interface{}) bool {
+	switch policies := raw.(type) {
+	case []interface{}:
+		for _, p := range policies {
+			if s, ok := p.(string); ok && s == "root" {
+				return true
+			}
+		}
+	case []string:
+		for _, p := range policies {
+			if p == "root" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // newVaultClientWithToken creates a Vault client authenticated with a specific token.

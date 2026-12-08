@@ -45,8 +45,14 @@ run-local: clean run
 # tests stale code. The build target passes VERSION/BUILD_DATE/VCS_REF, which
 # compose's implicit build does not — without them the image ships with empty
 # OCI labels.
+#
+# If VAULT_DEV_ROOT_TOKEN_ID / VAULT_TOKEN are not set, generate an ephemeral
+# random token for local development instead of relying on a hardcoded default.
 run: build
-	@DOMAIN=$(DOMAIN) \
+	@TOKEN="$${VAULT_DEV_ROOT_TOKEN_ID:-$$(openssl rand -hex 24)}"; \
+	DOMAIN=$(DOMAIN) \
+	VAULT_DEV_ROOT_TOKEN_ID="$$TOKEN" \
+	VAULT_TOKEN="$${VAULT_TOKEN:-$$TOKEN}" \
 	docker compose $(COMPOSE_OPTS) up -d
 
 logs:
