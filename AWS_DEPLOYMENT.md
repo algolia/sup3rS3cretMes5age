@@ -74,9 +74,12 @@ docker tag sup3rs3cretmes5age:latest $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazona
 docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/sup3rs3cretmes5age:latest
 
 # Pull and push Vault image to your ECR
-docker pull hashicorp/vault:latest
-docker tag hashicorp/vault:latest $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/vault:latest
-docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/vault:latest
+docker pull hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
+docker tag hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569 $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/vault:1.21.4
+docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/vault:1.21.4
+# ECR keeps the manifest digest; the task definition below references it directly.
+# Verify with: docker inspect --format='{{index .RepoDigests 0}}' \
+#   $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/vault:1.21.4
 ```
 
 ### Step 3: Create VPC and Security Groups
@@ -312,7 +315,7 @@ cat > task-definition.json << EOF
   "containerDefinitions": [
     {
       "name": "vault",
-      "image": "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/vault:latest",
+      "image": "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/vault@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569",
       "essential": true,
       "environment": [
         {

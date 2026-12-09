@@ -53,7 +53,7 @@ Always reference these instructions first and fall back to search or bash comman
    ```bash
    docker run -d --name vault-dev -p 8200:8200 \
      -e VAULT_DEV_ROOT_TOKEN_ID=supersecret \
-     hashicorp/vault:latest
+     hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
    ```
 2. Wait 3-5 seconds and verify:
    ```bash
