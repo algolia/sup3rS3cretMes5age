@@ -99,7 +99,7 @@ The service will start with:
 docker run -d --name vault-dev -p 8200:8200 \
   -e VAULT_DEV_ROOT_TOKEN_ID=supersecret \
   -e VAULT_DEV_LISTEN_ADDRESS=0.0.0.0:8200 \
-  hashicorp/vault:latest
+  hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
 
 # Build and run the application
 go build -o sup3rs3cret cmd/sup3rS3cretMes5age/main.go
@@ -328,7 +328,7 @@ Here is an example of a functionnal docker-compose.yml file
 ```yaml
 services:
   vault:
-    image: vault:latest
+    image: hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
     container_name: vault
     environment:
       VAULT_DEV_ROOT_TOKEN_ID: root
