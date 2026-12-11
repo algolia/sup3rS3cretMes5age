@@ -150,9 +150,10 @@ jobs:
           command: /home/circleci/bin/hadolint deploy/Dockerfile
       - run:
           name: Validate docker-compose
-          # compose config validates the file schema and variable
-          # interpolation without needing a daemon
-          command: docker compose -f deploy/docker-compose.yml config -q
+          # Validate interpolation with only the dev input. No containers start.
+          command: |
+            VAULT_DEV_ROOT_TOKEN_ID=ci-validation-only \
+            docker compose -f deploy/docker-compose.yml config -q
       - run:
           name: Lint and render Helm charts
           command: |

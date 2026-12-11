@@ -51,8 +51,10 @@ Always reference these instructions first and fall back to search or bash comman
 ### Local Binary + Vault Dev
 1. Start Vault dev server:
    ```bash
-   docker run -d --name vault-dev -p 8200:8200 \
-     -e VAULT_DEV_ROOT_TOKEN_ID=supersecret \
+   export VAULT_DEV_TOKEN="$(openssl rand -hex 24)"
+   docker run -d --name vault-dev -p 127.0.0.1:8200:8200 \
+     -e VAULT_DEV_ROOT_TOKEN_ID="$VAULT_DEV_TOKEN" \
+     -e VAULT_DEV_LISTEN_ADDRESS=0.0.0.0:8200 \
      hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
    ```
 2. Wait 3-5 seconds and verify:
@@ -65,7 +67,7 @@ Always reference these instructions first and fall back to search or bash comman
    go build -o sup3rs3cret cmd/sup3rS3cretMes5age/main.go
    cd web
    VAULT_ADDR=http://localhost:8200 \
-   VAULT_TOKEN=supersecret \
+   VAULT_TOKEN="$VAULT_DEV_TOKEN" \
    SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS=":8080" \
    ../sup3rs3cret
    ```
@@ -85,8 +87,16 @@ Equivalent direct command (note: prefer `make build` for builds — it passes
 VERSION/BUILD_DATE/VCS_REF, which a bare compose build leaves empty in the
 image's OCI labels):
 ```bash
+export VAULT_DEV_ROOT_TOKEN_ID="$(openssl rand -hex 24)"
 docker compose -f deploy/docker-compose.yml up --build -d
 ```
+Only `VAULT_DEV_ROOT_TOKEN_ID` is needed for direct local Compose. `make run`
+generates one automatically when it is unset. Because Vault dev storage is in
+memory, rerunning `make run` without an explicit token rotates the token and
+loses stored messages. This development stack must not be used in production.
+Production requires an existing TLS Vault and a dedicated least-privilege,
+orphan periodic token with the built-in `default` policy and
+`deploy/vault-policy.hcl`.
 
 ## Branch-Specific Behavior (ai-multi-lang)
 

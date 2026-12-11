@@ -92,13 +92,16 @@ make run
 
 App is exposed on `http://localhost:8082`.
 
+`make run` generates a fresh dev token when `VAULT_DEV_ROOT_TOKEN_ID` is unset. Vault dev storage is in memory, so rerunning without an explicit token rotates the token and loses stored messages. See the [direct Compose instructions](README.md#using-docker-compose-directly) for a reusable dev token.
+
 ### Option 2: Local binary + Vault dev server
 
 Start Vault:
 
 ```bash
-docker run -d --name vault-dev -p 8200:8200 \
-  -e VAULT_DEV_ROOT_TOKEN_ID=supersecret \
+export VAULT_DEV_TOKEN="$(openssl rand -hex 24)"
+docker run -d --name vault-dev -p 127.0.0.1:8200:8200 \
+  -e VAULT_DEV_ROOT_TOKEN_ID="$VAULT_DEV_TOKEN" \
   -e VAULT_DEV_LISTEN_ADDRESS=0.0.0.0:8200 \
   hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
 ```
@@ -106,10 +109,11 @@ docker run -d --name vault-dev -p 8200:8200 \
 Run app:
 
 ```bash
+cd web
 VAULT_ADDR=http://localhost:8200 \
-VAULT_TOKEN=supersecret \
+VAULT_TOKEN="$VAULT_DEV_TOKEN" \
 SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS=":8080" \
-./sup3rs3cret
+../sup3rs3cret
 ```
 
 Cleanup:

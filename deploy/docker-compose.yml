@@ -1,9 +1,21 @@
+# Local development Compose stack.
+#
+# WARNING: This file runs HashiCorp Vault in dev mode (in-memory, unsealed) and
+# is intended ONLY for local development. In production, run Vault in standard
+# (non-dev) mode and issue the application a dedicated least-privilege token
+# using deploy/vault-policy.hcl — never a root token or static default.
+#
+# Usage:
+#   make run   # generates an ephemeral random token automatically
+# Or set an explicit token before running docker compose directly:
+#   export VAULT_DEV_ROOT_TOKEN_ID="$(openssl rand -hex 24)"
+#   docker compose -f deploy/docker-compose.yml up --build -d
 services:
   vault:
     image: hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
     container_name: vault
     environment:
-      VAULT_DEV_ROOT_TOKEN_ID: supersecret
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN_ID:?Set VAULT_DEV_ROOT_TOKEN_ID or use 'make run'}
       VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
     cap_add:
       - IPC_LOCK
@@ -30,7 +42,8 @@ services:
     container_name: supersecret
     environment:
       VAULT_ADDR: http://vault:8200
-      VAULT_TOKEN: supersecret
+      # Use only this stack's dev credential, even if the host exports VAULT_TOKEN.
+      VAULT_TOKEN: ${VAULT_DEV_ROOT_TOKEN_ID:?Set VAULT_DEV_ROOT_TOKEN_ID or use 'make run'}
       SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS: ":8082"
       SUPERSECRETMESSAGE_HTTPS_REDIRECT_ENABLED: "false"
       # Security-focused environment variables
