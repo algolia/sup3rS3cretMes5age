@@ -10,8 +10,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -499,38 +499,38 @@ func TestNewVaultFailsWhenCapabilitiesMissing(t *testing.T) {
 	assert.Contains(t, err.Error(), "boot self-test failed")
 }
 
-// TestNewVaultAcceptsTokenWithSufficientCapabilities is the positive case:
-// a token whose ACLs cover token creation and the storage prefix boots.
-func TestNewVaultAcceptsTokenWithSufficientCapabilities(t *testing.T) {
+func TestNewVaultWithDeploymentPolicy(t *testing.T) {
 	ln, c := createTestVault(t)
 	defer func() { _ = ln.Close() }()
 
-	policy := `
-path "auth/token/create" { capabilities = ["update"] }
-path "secret/test/*" { capabilities = ["create", "read", "update"] }`
-	assert.NoError(t, c.Sys().PutPolicy("worker", policy))
+	const policyName = "sup3rs3cretmes5age"
+	policy, err := os.ReadFile("../deploy/vault-policy.hcl")
+	require.NoError(t, err)
+	require.NoError(t, c.Sys().PutPolicy(policyName, string(policy)))
 	secret, err := c.Auth().Token().Create(&api.TokenCreateRequest{
-		Policies:  []string{"worker"},
-		Renewable: boolPtr(true),
+		Policies: []string{policyName, "default"},
+		Period:   "720h",
+		NoParent: true,
 	})
-	if !assert.NoError(t, err) {
-		return
-	}
+	require.NoError(t, err)
+	serviceToken := secret.Auth.ClientToken
+	t.Setenv(api.EnvVaultToken, serviceToken)
 
-	// t.Context() is cancelled when the test finishes: this is the only
-	// test whose NewVault succeeds, so it starts the renewal goroutine —
-	// without a cancellable context that goroutine would keep retrying
-	// against the closed Vault for the rest of the test binary's lifetime.
-	v, err := NewVault(t.Context(), c.Address(), "secret/test/", secret.Auth.ClientToken)
-	assert.NoError(t, err)
+	v, err := NewVault(t.Context(), c.Address(), "cubbyhole/", "")
+	require.NoError(t, err)
 
+	// The store continues to use and guard the token resolved during boot.
+	t.Setenv(api.EnvVaultToken, "replacement-token")
+	_, err = v.Get(serviceToken)
+	require.ErrorIs(t, err, errServiceTokenSubmitted)
+	assert.NotContains(t, err.Error(), serviceToken)
 	token, err := v.Store("round trip", "")
-	if assert.NoError(t, err) {
-		msg, err := v.Get(token)
-		if assert.NoError(t, err) {
-			assert.Equal(t, "round trip", msg)
-		}
-	}
+	require.NoError(t, err)
+	msg, err := v.Get(token)
+	require.NoError(t, err)
+	assert.Equal(t, "round trip", msg)
+	_, err = v.Get(token)
+	assert.Error(t, err)
 }
 
 // TestRenewTokenStopsOnContextCancel pins the shutdown path of the renewal
@@ -670,96 +670,19 @@ func TestTokenFromCreateResponse(t *testing.T) {
 	}
 }
 
-// syncBuffer is a goroutine-safe log sink: renewal goroutines started by
-// other tests may log concurrently while a test reads the captured output.
-type syncBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *syncBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *syncBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
-
-// captureLog redirects the standard logger for the duration of the test.
-func captureLog(t *testing.T) *syncBuffer {
-	t.Helper()
-	buf := &syncBuffer{}
-	prevOut, prevFlags := log.Writer(), log.Flags()
-	log.SetOutput(buf)
-	t.Cleanup(func() {
-		log.SetOutput(prevOut)
-		log.SetFlags(prevFlags)
-	})
-	return buf
-}
-
-// countingVault is a fake Vault that records every request and answers 403
-// (the response Vault gives for an unknown or exhausted one-time token).
-func countingVault(t *testing.T) (*httptest.Server, *atomic.Int32) {
-	t.Helper()
+func TestGetSecretWithServiceTokenMatchesNotFoundWireResponse(t *testing.T) {
+	// Matches tokenRegex, so the request passes format validation and
+	// reaches the store.
+	const serviceToken = "hvs.CABAAAAAAQAAAAAAAAAASVCT"
+	const unknownToken = "hvs.CABAAAAAAQAAAAAAAAAAUNKN"
 	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		calls.Add(1)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte(`{"errors":["permission denied"]}`))
 	}))
 	t.Cleanup(srv.Close)
-	return srv, &calls
-}
-
-// TestGetRejectsServiceToken pins the guardrail: a caller submitting the
-// service's own Vault token must be rejected before any Vault request, with
-// an error that never carries the token. Both the explicitly configured
-// token and the VAULT_TOKEN fallback are covered.
-func TestGetRejectsServiceToken(t *testing.T) {
-	const serviceToken = "hvs.SERVICETOKEN00000000000"
-	srv, calls := countingVault(t)
-
-	t.Run("configured token", func(t *testing.T) {
-		v := vault{address: srv.URL, prefix: "cubbyhole/", token: serviceToken}
-		_, err := v.Get(serviceToken)
-		require.ErrorIs(t, err, errServiceTokenSubmitted)
-		assert.NotContains(t, err.Error(), serviceToken)
-		assert.Zero(t, calls.Load(), "the service token must be rejected without calling Vault")
-	})
-
-	t.Run("VAULT_TOKEN fallback", func(t *testing.T) {
-		t.Setenv(api.EnvVaultToken, serviceToken)
-		v := vault{address: srv.URL, prefix: "cubbyhole/"}
-		_, err := v.Get(serviceToken)
-		require.ErrorIs(t, err, errServiceTokenSubmitted)
-		assert.Zero(t, calls.Load())
-	})
-
-	t.Run("other tokens still reach Vault", func(t *testing.T) {
-		v := vault{address: srv.URL, prefix: "cubbyhole/", token: serviceToken}
-		_, err := v.Get("hvs.OTHERTOKEN0000000000000000")
-		require.Error(t, err)
-		assert.NotErrorIs(t, err, errServiceTokenSubmitted)
-		assert.Equal(t, int32(1), calls.Load())
-	})
-}
-
-// TestGetSecretWithServiceTokenMatchesNotFoundWireResponse pins the
-// zero-oracle property end to end: GET /secret with the service token must
-// produce the byte-identical 404 a consumed/unknown token produces, and must
-// not reach Vault.
-func TestGetSecretWithServiceTokenMatchesNotFoundWireResponse(t *testing.T) {
-	// Matches tokenRegex, so the request passes format validation and
-	// reaches the store.
-	const serviceToken = "hvs.CABAAAAAAQAAAAAAAAAASVCT"
-	const unknownToken = "hvs.CABAAAAAAQAAAAAAAAAAUNKN"
-	srv, calls := countingVault(t)
 
 	store := vault{address: srv.URL, prefix: "cubbyhole/", token: serviceToken}
 	server := NewServer(conf{
@@ -825,70 +748,49 @@ func TestTokenSecurityWarnings(t *testing.T) {
 	}
 }
 
-// workerToken creates a renewable least-privilege token (optionally with a
-// fixed ID) that passes every boot check.
-func workerToken(t *testing.T, c *api.Client, id string) string {
-	t.Helper()
+func TestNewVaultTokenWarnings(t *testing.T) {
+	ln, c := createTestVault(t)
+	defer func() { _ = ln.Close() }()
+
 	policy := `
 path "auth/token/create" { capabilities = ["update"] }
 path "secret/test/*" { capabilities = ["create", "read", "update"] }`
 	require.NoError(t, c.Sys().PutPolicy("worker", policy))
-	secret, err := c.Auth().Token().Create(&api.TokenCreateRequest{
-		ID:        id,
-		Policies:  []string{"worker"},
-		Renewable: boolPtr(true),
-	})
-	require.NoError(t, err)
-	return secret.Auth.ClientToken
-}
 
-// TestNewVaultWarnsOnRootToken pins the boot warning for a root token while
-// keeping boot non-fatal.
-func TestNewVaultWarnsOnRootToken(t *testing.T) {
-	ln, c := createTestVault(t)
-	defer func() { _ = ln.Close() }()
-	logs := captureLog(t)
+	for _, tt := range []struct {
+		name    string
+		root    bool
+		tokenID string
+		wantDev bool
+	}{
+		{name: "root", root: true},
+		{name: "dev default", tokenID: "supersecret", wantDev: true},
+		{name: "least privilege"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			token := c.Token()
+			if !tt.root {
+				secret, err := c.Auth().Token().Create(&api.TokenCreateRequest{
+					ID:        tt.tokenID,
+					Policies:  []string{"worker"},
+					Renewable: boolPtr(true),
+				})
+				require.NoError(t, err)
+				token = secret.Auth.ClientToken
+			}
 
-	_, err := NewVault(t.Context(), c.Address(), "secret/test/", c.Token())
-	require.NoError(t, err, "a root token must still boot (warning only)")
+			var logs bytes.Buffer
+			previous := log.Writer()
+			log.SetOutput(&logs)
+			_, err := NewVault(t.Context(), c.Address(), "secret/test/", token)
+			log.SetOutput(previous)
+			require.NoError(t, err)
 
-	out := logs.String()
-	assert.Contains(t, out, "warning: the configured VAULT_TOKEN has the root policy")
-	assert.Contains(t, out, "deploy/vault-policy.hcl")
-	assert.NotContains(t, out, c.Token(), "the token value must never be logged")
-}
-
-// TestNewVaultWarnsOnDevDefaultToken pins the boot warning for a well-known
-// dev token: the token here is least-privilege, so only the dev-default
-// warning fires — and the raw value must not reach the logs.
-func TestNewVaultWarnsOnDevDefaultToken(t *testing.T) {
-	ln, c := createTestVault(t)
-	defer func() { _ = ln.Close() }()
-	token := workerToken(t, c, "supersecret")
-	require.Equal(t, "supersecret", token)
-	logs := captureLog(t)
-
-	_, err := NewVault(t.Context(), c.Address(), "secret/test/", token)
-	require.NoError(t, err, "a dev-default token must still boot (warning only)")
-
-	out := logs.String()
-	assert.Contains(t, out, "warning: the configured VAULT_TOKEN matches a well-known Vault dev-mode default")
-	assert.NotContains(t, out, "root policy")
-	assert.NotContains(t, out, "supersecret", "the token value must never be logged")
-}
-
-// TestNewVaultNoWarningForLeastPrivilegeToken is the negative case: a normal
-// non-root, non-default token boots without any security warning.
-func TestNewVaultNoWarningForLeastPrivilegeToken(t *testing.T) {
-	ln, c := createTestVault(t)
-	defer func() { _ = ln.Close() }()
-	token := workerToken(t, c, "")
-	logs := captureLog(t)
-
-	_, err := NewVault(t.Context(), c.Address(), "secret/test/", token)
-	require.NoError(t, err)
-
-	out := logs.String()
-	assert.NotContains(t, out, "warning:")
-	assert.NotContains(t, out, token)
+			out := logs.String()
+			assert.Equal(t, tt.root, strings.Contains(out, "warning: the configured VAULT_TOKEN has the root policy"))
+			assert.Equal(t, tt.root, strings.Contains(out, "deploy/vault-policy.hcl"))
+			assert.Equal(t, tt.wantDev, strings.Contains(out, "warning: the configured VAULT_TOKEN matches a well-known Vault dev-mode default"))
+			assert.NotContains(t, out, token)
+		})
+	}
 }

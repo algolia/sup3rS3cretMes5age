@@ -26,8 +26,17 @@ Before starting, ensure you have:
    - ECR full access
    - Application Load Balancer management
    - VPC management
-   - IAM role creation
+   - IAM role creation and policy management
+   - Secrets Manager secret creation (ECS)
    - Route 53 (if using custom domain)
+
+5. **Production Vault prerequisite (ECS and EKS):** provide a reachable,
+   initialized, unsealed, persistent Vault server over HTTPS. Provision a
+   dedicated orphan periodic service token with the stock `default` policy and
+   [`deploy/vault-policy.hcl`](deploy/vault-policy.hcl) before deploying the
+   application. Do not use a root token or Vault dev mode. See HashiCorp's
+   [Vault documentation](https://developer.hashicorp.com/vault/docs) for
+   production installation, storage, initialization, auto-unseal, and TLS.
 
 ## Option 1: ECS with Fargate (Recommended)
 
@@ -42,13 +51,9 @@ First, create a private ECR repository to store your Docker images:
 export AWS_REGION=us-east-1
 export AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 
-# Create ECR repositories
+# Create ECR repository
 aws ecr create-repository \
     --repository-name sup3rs3cretmes5age \
-    --region $AWS_REGION
-
-aws ecr create-repository \
-    --repository-name vault \
     --region $AWS_REGION
 
 # Get login token for ECR
@@ -72,14 +77,6 @@ docker tag sup3rs3cretmes5age:latest $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazona
 
 # Push to ECR
 docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/sup3rs3cretmes5age:latest
-
-# Pull and push Vault image to your ECR
-docker pull hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
-docker tag hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569 $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/vault:1.21.4
-docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/vault:1.21.4
-# ECR keeps the manifest digest; the task definition below references it directly.
-# Verify with: docker inspect --format='{{index .RepoDigests 0}}' \
-#   $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/vault:1.21.4
 ```
 
 ### Step 3: Create VPC and Security Groups
@@ -195,12 +192,9 @@ aws ec2 authorize-security-group-ingress \
     --port 80 \
     --source-group $ALB_SG
 
-# Allow Vault communication between tasks
-aws ec2 authorize-security-group-ingress \
-    --group-id $ECS_SG \
-    --protocol tcp \
-    --port 8200 \
-    --source-group $ECS_SG
+# Egress: the default security group rule allows all outbound traffic. If you
+# restrict egress, allow TCP 8200 to the external Vault's security group/CIDR
+# (and 443 for ECR, Secrets Manager and CloudWatch Logs).
 ```
 
 ### Step 4: Create Application Load Balancer
@@ -288,6 +282,45 @@ export TASK_EXECUTION_ROLE_ARN=$(aws iam get-role \
     --output text)
 ```
 
+Enter the Vault service token at the hidden prompt. It is not stored in shell
+history or passed as a command-line argument. The execution role needs
+permission to read the secret. A `-period=720h` token expires if no task renews
+it within 30 days (for example, if the service is scaled to 0).
+
+```bash
+read -rs -p 'Vault service token: ' SERVICE_TOKEN
+printf '\n'
+export VAULT_TOKEN_SECRET_ARN=$(printf '%s' "$SERVICE_TOKEN" | aws secretsmanager create-secret \
+    --name sup3rs3cretmes5age/vault-token \
+    --description "Least-privilege Vault service token for sup3rs3cretmes5age" \
+    --secret-string file:///dev/stdin \
+    --query 'ARN' \
+    --output text)
+unset SERVICE_TOKEN
+
+# AmazonECSTaskExecutionRolePolicy does not grant Secrets Manager access;
+# without this the task fails with ResourceInitializationError.
+cat > vault-token-secret-policy.json << EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": "$VAULT_TOKEN_SECRET_ARN"
+    }
+  ]
+}
+EOF
+
+aws iam put-role-policy \
+    --role-name ecsTaskExecutionRole \
+    --policy-name sup3rs3cretmes5age-vault-token-secret \
+    --policy-document file://vault-token-secret-policy.json
+```
+
+If the secret is encrypted with a customer-managed KMS key, also grant `kms:Decrypt` on that key.
+
 Create task definition:
 
 ```bash
@@ -303,6 +336,8 @@ export ALB_SUBNET_CIDRS=$(aws ec2 describe-subnets \
     --query 'Subnets[*].CidrBlock' --output text | tr '\t' ',')
 ```
 
+`VAULT_ADDR` must point at your external, persistent Vault over TLS (replace `vault.internal`); if it uses a private CA, also set `VAULT_CACERT` to a CA bundle available in the container.
+
 ```bash
 cat > task-definition.json << EOF
 {
@@ -314,64 +349,13 @@ cat > task-definition.json << EOF
   "executionRoleArn": "$TASK_EXECUTION_ROLE_ARN",
   "containerDefinitions": [
     {
-      "name": "vault",
-      "image": "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/vault@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569",
-      "essential": true,
-      "environment": [
-        {
-          "name": "VAULT_DEV_ROOT_TOKEN_ID",
-          "value": "<GENERATE_RANDOM_TOKEN_FOR_DEV_ONLY>"
-        },
-        {
-          "name": "VAULT_DEV_LISTEN_ADDRESS",
-          "value": "0.0.0.0:8200"
-        }
-      ],
-      "portMappings": [
-        {
-          "containerPort": 8200,
-          "protocol": "tcp"
-        }
-      ],
-      "healthCheck": {
-        "command": ["CMD-SHELL", "wget -q -O- http://127.0.0.1:8200/v1/sys/health || exit 1"],
-        "interval": 5,
-        "timeout": 3,
-        "retries": 10,
-        "startPeriod": 10
-      },
-      "logConfiguration": {
-        "logDriver": "awslogs",
-        "options": {
-          "awslogs-group": "/ecs/sup3rs3cretmes5age",
-          "awslogs-region": "$AWS_REGION",
-          "awslogs-stream-prefix": "vault"
-        }
-      },
-      "linuxParameters": {
-        "capabilities": {
-          "add": ["IPC_LOCK"]
-        }
-      }
-    },
-    {
       "name": "supersecret",
       "image": "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/sup3rs3cretmes5age:latest",
       "essential": true,
-      "dependsOn": [
-        {
-          "containerName": "vault",
-          "condition": "HEALTHY"
-        }
-      ],
       "environment": [
         {
           "name": "VAULT_ADDR",
-          "value": "http://localhost:8200"
-        },
-        {
-          "name": "VAULT_TOKEN",
-          "value": "<INJECT_LEAST_PRIVILEGE_VAULT_TOKEN_VIA_SECRETS_MANAGER>"
+          "value": "https://vault.internal:8200"
         },
         {
           "name": "SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS",
@@ -380,6 +364,12 @@ cat > task-definition.json << EOF
         {
           "name": "SUPERSECRETMESSAGE_TRUSTED_PROXIES",
           "value": "$ALB_SUBNET_CIDRS"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "VAULT_TOKEN",
+          "valueFrom": "$VAULT_TOKEN_SECRET_ARN"
         }
       ],
       "portMappings": [
@@ -494,27 +484,28 @@ eksctl create cluster \
 
 ### Deploy with Helm
 
+Use the [production Vault prerequisites](#prerequisites). Create the Kubernetes
+Secret expected by the chart (`vault-token`, key `token`). The hidden prompt
+keeps the token out of shell history and process arguments:
+
 ```bash
-# Add Vault Helm repository
-helm repo add hashicorp https://helm.releases.hashicorp.com
-helm repo update
+read -rs -p 'Vault service token: ' SERVICE_TOKEN
+printf '\n'
+printf '%s' "$SERVICE_TOKEN" | kubectl create secret generic vault-token --from-file=token=/dev/stdin
+unset SERVICE_TOKEN
+```
 
-# Install Vault (for production, disable dev mode, use persistent storage/auto-unseal,
-# and provision a least-privilege token with deploy/vault-policy.hcl)
-helm install vault hashicorp/vault
+If you install Vault on EKS, follow HashiCorp's [official Kubernetes deployment
+documentation](https://developer.hashicorp.com/vault/docs/deploy/kubernetes). The
+Vault agent injector is not required by this app.
 
-# Create a Kubernetes Secret holding a dedicated least-privilege Vault token
-kubectl create secret generic vault-token \
-    --from-literal=token="<YOUR_LEAST_PRIVILEGE_VAULT_TOKEN>"
+From the repository root, deploy the image from steps 1 and 2 of the ECS guide. Replace `vault.internal` with the HTTPS hostname of your Vault server.
 
-# Deploy sup3rS3cretMes5age using the provided Helm chart
-cd sup3rS3cretMes5age/deploy/charts/supersecretmessage
-
-# Update values.yaml for your configuration
-helm install sup3rs3cretmes5age . \
+```bash
+helm install sup3rs3cretmes5age ./deploy/charts/supersecretmessage \
     --set image.repository=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/sup3rs3cretmes5age \
     --set image.tag=latest \
-    --set config.vault.address=http://vault:8200 \
+    --set config.vault.address=https://vault.internal:8200 \
     --set config.vault.token_secret.name=vault-token
 
 # Create ingress for external access
@@ -535,7 +526,7 @@ spec:
         pathType: Prefix
         backend:
           service:
-            name: sup3rs3cretmes5age
+            name: sup3rs3cretmes5age-supersecretmessage
             port:
               number: 80
 EOF
@@ -543,7 +534,7 @@ EOF
 
 ## Option 3: EC2 with Docker
 
-For a simpler setup, you can deploy on EC2 instances using Docker Compose.
+**Development only.** This example runs Vault in memory with a dev root token. Restarting Vault discards all messages. Use ECS or EKS for production.
 
 ### Step 1: Launch EC2 Instance
 
@@ -575,48 +566,36 @@ export INSTANCE_IP=$(aws ec2 describe-instances \
 
 ### Step 2: Configure EC2 Instance
 
+Use the [Docker Compose plugin](https://docs.docker.com/compose/install/linux/) on the instance.
+
 ```bash
 # SSH to instance and set up Docker
 ssh -i sup3rs3cretmes5age-key.pem ec2-user@$INSTANCE_IP
 
 # On the EC2 instance:
 sudo yum update -y
-sudo yum install -y docker
+sudo yum install -y docker git openssl
 sudo service docker start
 sudo usermod -a -G docker ec2-user
 
-# Install Docker Compose
-sudo curl -L "https://github.com/docker/compose/releases/download/1.29.2/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-sudo chmod +x /usr/local/bin/docker-compose
+# Reconnect over SSH to pick up docker group membership.
+# Install the Docker Compose plugin if needed, then verify it.
+docker compose version
 
 # Clone repository
 git clone https://github.com/algolia/sup3rS3cretMes5age.git
 cd sup3rS3cretMes5age
 
 # Start services
-docker-compose -f deploy/docker-compose.yml up -d
+export VAULT_DEV_ROOT_TOKEN_ID="$(openssl rand -hex 24)"
+docker compose -f deploy/docker-compose.yml up --build -d
 ```
 
 ## Security Considerations
 
-### 1. Use AWS Secrets Manager for Vault Token
+### 1. Use AWS Secrets Manager for the Vault Token
 
-Instead of hardcoding the Vault token, use AWS Secrets Manager:
-
-```bash
-# Create secret
-aws secretsmanager create-secret \
-    --name sup3rs3cretmes5age/vault-token \
-    --description "Vault root token for sup3rs3cretmes5age" \
-    --secret-string "your-secure-vault-token"
-
-# Update task definition to use secrets
-# Add to containerDefinitions[].secrets:
-{
-  "name": "VAULT_TOKEN",
-  "valueFrom": "arn:aws:secretsmanager:region:account:secret:sup3rs3cretmes5age/vault-token"
-}
-```
+The Vault token is stored in AWS Secrets Manager and injected via the task definition's `secrets` (see Option 1, Step 5). Never put it in `environment`, and never use a root token.
 
 ### 2. Enable VPC Flow Logs
 
@@ -702,7 +681,7 @@ For long-running deployments, consider Reserved Instances to reduce costs.
 1. **Service won't start**: Check CloudWatch logs for container errors
 2. **Can't access application**: Verify security group rules and target group health
 3. **SSL certificate issues**: Ensure DNS validation is complete
-4. **Vault connection errors**: Check network connectivity between containers
+4. **Vault connection errors**: Check task-to-Vault connectivity: security group egress/ingress on port 8200, DNS resolution of the Vault host, and TLS trust (set `VAULT_CACERT` for a private CA)
 
 ### Debugging Commands
 
