@@ -29,6 +29,9 @@ image:
 		-t algolia/supersecretmessage:latest \
 		$(DOCKER_OPS) .
 
+# Compose interpolates the environment even for commands that start no containers.
+build clean logs stop: export VAULT_DEV_ROOT_TOKEN_ID := unused
+
 build:
 	@docker compose $(COMPOSE_OPTS) build \
 		--build-arg VERSION=$(VERSION) \
@@ -46,13 +49,10 @@ run-local: clean run
 # compose's implicit build does not — without them the image ships with empty
 # OCI labels.
 #
-# If VAULT_DEV_ROOT_TOKEN_ID / VAULT_TOKEN are not set, generate an ephemeral
-# random token for local development instead of relying on a hardcoded default.
+# A new token recreates dev Vault and discards its in-memory data.
 run: build
-	@TOKEN="$${VAULT_DEV_ROOT_TOKEN_ID:-$$(openssl rand -hex 24)}"; \
-	DOMAIN=$(DOMAIN) \
-	VAULT_DEV_ROOT_TOKEN_ID="$$TOKEN" \
-	VAULT_TOKEN="$${VAULT_TOKEN:-$$TOKEN}" \
+	@DOMAIN=$(DOMAIN) \
+	VAULT_DEV_ROOT_TOKEN_ID="$${VAULT_DEV_ROOT_TOKEN_ID:-$$(openssl rand -hex 24)}" \
 	docker compose $(COMPOSE_OPTS) up -d
 
 logs:

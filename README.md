@@ -92,6 +92,8 @@ The service will start with:
 - **Application**: http://localhost:8082
 - **Vault dev server**: In-memory storage with an ephemeral randomly generated token (never use dev mode or root tokens in production — see [`deploy/vault-policy.hcl`](deploy/vault-policy.hcl))
 
+`make run` generates a fresh token when `VAULT_DEV_ROOT_TOKEN_ID` is unset. Vault dev mode keeps data only in memory, so rerunning `make run` with no explicit token rotates the token and loses previously stored messages.
+
 ### Alternative: Local Build
 
 ```bash
@@ -99,7 +101,7 @@ The service will start with:
 export VAULT_DEV_TOKEN="$(openssl rand -hex 24)"
 
 # Start Vault dev server
-docker run -d --name vault-dev -p 8200:8200 \
+docker run -d --name vault-dev -p 127.0.0.1:8200:8200 \
   -e VAULT_DEV_ROOT_TOKEN_ID="$VAULT_DEV_TOKEN" \
   -e VAULT_DEV_LISTEN_ADDRESS=0.0.0.0:8200 \
   hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
@@ -132,9 +134,10 @@ make clean       # Remove containers
 
 ```bash
 export VAULT_DEV_ROOT_TOKEN_ID="$(openssl rand -hex 24)"
-export VAULT_TOKEN="$VAULT_DEV_ROOT_TOKEN_ID"
 docker compose -f deploy/docker-compose.yml up --build -d
 ```
+
+The [Compose stack](deploy/docker-compose.yml) uses the same dev token for both containers and ignores the host’s `VAULT_TOKEN`.
 
 By default, the application runs on **port 8082** in HTTP mode: [http://localhost:8082](http://localhost:8082)
 
@@ -145,6 +148,8 @@ By default, the application runs on **port 8082** in HTTP mode: [http://localhos
 The image is available at:
 - **Docker Hub**: `algolia/supersecretmessage:latest`
 - **Platforms**: linux/amd64, linux/arm64
+
+Use an existing Vault server with TLS and persistent storage. Issue a dedicated orphan periodic token with Vault's stock `default` policy and [the application policy](deploy/vault-policy.hcl). If you changed the default policy or storage prefix, grant the [required permissions](#configuration-options) on the configured paths before issuing the token.
 
 #### Docker Image
 
@@ -162,7 +167,7 @@ For detailed step-by-step instructions on deploying to AWS, see our comprehensiv
 
 - **ECS with Fargate** (recommended) - Serverless containers with Application Load Balancer
 - **EKS (Kubernetes)** - Using the provided Helm chart on Amazon EKS  
-- **EC2 with Docker** - Simple deployment using Docker Compose
+- **EC2 with Docker** - Development only, with in-memory Vault
 
 ```bash
 # Build for multiple architectures
@@ -177,7 +182,6 @@ Deploy using your preferred orchestration tool:
 | Platform | Documentation |
 |----------|---------------|
 | Kubernetes | See [Helm Chart](#helm) below |
-| Docker Swarm | Use the provided `docker-compose.yml` |
 | AWS ECS | Use the Docker image with ECS task definition |
 
 **Important**: Deploy alongside a production Vault server. Configure via environment variables:
@@ -215,11 +219,11 @@ See [configuration examples](#configuration-examples) below.
 
 ## Helm
 
-Deploy to Kubernetes using the included Helm chart:
+Create the `vault-token` Secret with the service token under the `token` key in the release namespace. Then set your Vault HTTPS address when installing the chart.
 
 ```bash
 helm install supersecret ./deploy/charts/supersecretmessage \
-  --set config.vault.address=http://vault.default.svc.cluster.local:8200 \
+  --set config.vault.address=https://vault.internal:8200 \
   --set config.vault.token_secret.name=vault-token
 ```
 
@@ -330,47 +334,13 @@ o secret-file.txt
 
 ## Configuration examples
 
-Here is an example of a functionnal docker-compose.yml file
-```yaml
-services:
-  vault:
-    image: hashicorp/vault:1.21.4@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
-    container_name: vault
-    environment:
-      VAULT_DEV_ROOT_TOKEN_ID: root
-      # The dev server binds container loopback by default; without this the
-      # healthcheck (localhost) reports healthy while the app cannot reach it.
-      VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
-    cap_add:
-      - IPC_LOCK
-    expose:
-      - 8200
-    healthcheck:
-      test: ["CMD", "vault", "status", "-address=http://localhost:8200"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+For local development, use [Docker Compose](#using-docker-compose-directly).
 
-  supersecret:
-    build: ./
-    image: algolia/supersecretmessage:latest
-    container_name: supersecret
-    environment:
-      VAULT_ADDR: http://vault:8200
-      VAULT_TOKEN: root
-      SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS: ":80"
-      SUPERSECRETMESSAGE_HTTPS_BINDING_ADDRESS: ":443"
-      SUPERSECRETMESSAGE_HTTPS_REDIRECT_ENABLED: "true"
-      SUPERSECRETMESSAGE_TLS_AUTO_DOMAIN: secrets.example.com
-    ports:
-      - "80:80"
-      - "443:443"
-    depends_on:
-      vault:
-        condition: service_healthy
-    # The app validates its Vault token at boot and exits non-zero if Vault
-    # is unreachable; this covers any remaining transient boot failure.
-    restart: unless-stopped
+For production, inject `VAULT_TOKEN` from your secret manager and set your Vault address before choosing an HTTP or TLS configuration.
+
+```bash
+: "${VAULT_TOKEN:?Set VAULT_TOKEN from your secret manager}"
+export VAULT_ADDR=https://vault.example.com
 ```
 
 ### Configuration types
@@ -378,10 +348,7 @@ services:
 #### Plain HTTP
 
 ```bash
-VAULT_ADDR=http://vault:8200
-VAULT_TOKEN=root
-
-SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS=:80
+export SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS=:80
 ```
 
 #### TLS
@@ -389,34 +356,25 @@ SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS=:80
 ##### Auto TLS
 
 ```bash
-VAULT_ADDR=http://vault:8200
-VAULT_TOKEN=root
-
-SUPERSECRETMESSAGE_HTTPS_BINDING_ADDRESS=:443
-SUPERSECRETMESSAGE_TLS_AUTO_DOMAIN=secrets.example.com
+export SUPERSECRETMESSAGE_HTTPS_BINDING_ADDRESS=:443
+export SUPERSECRETMESSAGE_TLS_AUTO_DOMAIN=secrets.example.com
 ```
 
 ##### Auto TLS with HTTP > HTTPS redirection
 
 ```bash
-VAULT_ADDR=http://vault:8200
-VAULT_TOKEN=root
-
-SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS=:80
-SUPERSECRETMESSAGE_HTTPS_BINDING_ADDRESS=:443
-SUPERSECRETMESSAGE_HTTPS_REDIRECT_ENABLED=true
-SUPERSECRETMESSAGE_TLS_AUTO_DOMAIN=secrets.example.com
+export SUPERSECRETMESSAGE_HTTP_BINDING_ADDRESS=:80
+export SUPERSECRETMESSAGE_HTTPS_BINDING_ADDRESS=:443
+export SUPERSECRETMESSAGE_HTTPS_REDIRECT_ENABLED=true
+export SUPERSECRETMESSAGE_TLS_AUTO_DOMAIN=secrets.example.com
 ```
 
 ##### Manual TLS
 
 ```bash
-VAULT_ADDR=http://vault:8200
-VAULT_TOKEN=root
-
-SUPERSECRETMESSAGE_HTTPS_BINDING_ADDRESS=:443
-SUPERSECRETMESSAGE_TLS_CERT_FILEPATH=/mnt/ssl/cert_secrets.example.com.pem
-SUPERSECRETMESSAGE_TLS_CERT_KEY_FILEPATH=/mnt/ssl/key_secrets.example.com.pem
+export SUPERSECRETMESSAGE_HTTPS_BINDING_ADDRESS=:443
+export SUPERSECRETMESSAGE_TLS_CERT_FILEPATH=/mnt/ssl/cert_secrets.example.com.pem
+export SUPERSECRETMESSAGE_TLS_CERT_KEY_FILEPATH=/mnt/ssl/key_secrets.example.com.pem
 ```
 
 ## 🌍 Multi-Language Support
