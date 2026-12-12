@@ -951,3 +951,71 @@ func TestServerAccessLog(t *testing.T) {
 		assert.NotEmpty(t, entry["error"])
 	})
 }
+
+func TestSecretResponsePrivacy(t *testing.T) {
+	const token = "hvs.CABAAAAAAQAAAAAAAAAATEST"
+	cases := []struct {
+		name          string
+		method        string
+		path          string
+		body          string
+		contentLength int64
+		invalidPeer   bool
+		store         FakeSecretMsgStorer
+		want          int
+	}{
+		{name: "create", method: http.MethodPost, path: "/secret", body: "msg=message", store: FakeSecretMsgStorer{token: token}, want: http.StatusOK},
+		{name: "invalid creation", method: http.MethodPost, path: "/secret", want: http.StatusBadRequest},
+		{name: "storage error", method: http.MethodPost, path: "/secret", body: "msg=message", store: FakeSecretMsgStorer{failOnCall: 1, failErr: fmt.Errorf("storage failure")}, want: http.StatusInternalServerError},
+		{name: "body limit", method: http.MethodPost, path: "/secret", contentLength: 50*1024*1024 + 1, want: http.StatusRequestEntityTooLarge},
+		{name: "request denied", method: http.MethodGet, path: "/secret?token=" + token, invalidPeer: true, want: http.StatusTooManyRequests},
+		{name: "retrieve", method: http.MethodGet, path: "/secret?token=" + token, store: FakeSecretMsgStorer{msg: "message"}, want: http.StatusOK},
+		{name: "invalid token", method: http.MethodGet, path: "/secret?token=bad", want: http.StatusBadRequest},
+		{name: "unavailable secret", method: http.MethodGet, path: "/secret?token=" + token, store: FakeSecretMsgStorer{err: fmt.Errorf("unavailable")}, want: http.StatusNotFound},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			server := NewServer(conf{}, NewSecretHandlers(&tc.store))
+			server.echo.Logger.SetOutput(io.Discard)
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+			if tc.method == http.MethodPost {
+				req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
+			}
+			if tc.contentLength > 0 {
+				req.ContentLength = tc.contentLength
+			}
+			if tc.invalidPeer {
+				req.RemoteAddr = "invalid"
+			}
+			rec := httptest.NewRecorder()
+			server.handler().ServeHTTP(rec, req)
+			assert.Equal(t, tc.want, rec.Code)
+			assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
+		})
+	}
+}
+
+func TestLinkPagesReferrerPolicy(t *testing.T) {
+	t.Chdir("../web")
+	server := NewServer(conf{}, NewSecretHandlers(&FakeSecretMsgStorer{}))
+	server.echo.Logger.SetOutput(io.Discard)
+	for _, tc := range []struct {
+		path, cache string
+		status      int
+	}{
+		{"/?lang=fr", "", http.StatusPermanentRedirect},
+		{"/msg?lang=fr", shortCacheControl, http.StatusOK},
+		{"/getmsg?token=sample", "no-store, private", http.StatusOK},
+		{"/getmsg?lang=fr", shortCacheControl, http.StatusOK},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			rec := httptest.NewRecorder()
+			server.handler().ServeHTTP(rec, req)
+			assert.Equal(t, tc.status, rec.Code)
+			assert.Equal(t, "no-referrer", rec.Header().Get("Referrer-Policy"))
+			assert.Equal(t, tc.cache, rec.Header().Get("Cache-Control"))
+			assert.Contains(t, rec.Header().Get("Content-Security-Policy"), "default-src 'self'")
+		})
+	}
+}
