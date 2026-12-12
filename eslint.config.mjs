@@ -1,6 +1,5 @@
   const browserGlobals = {
     globals: {
-      ClipboardJS: "readonly",
       navigator: "readonly",
       window: "readonly",
       document: "readonly",
@@ -26,7 +25,6 @@
   export default [
     {
       files: ["web/static/**/*.js"],
-      ignores: ["web/static/clipboard-*js"],
       languageOptions: {
         sourceType: "module",
         globals: { ...browserGlobals.globals }
