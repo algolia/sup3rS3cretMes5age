@@ -2,6 +2,8 @@ package internal
 
 import (
 	"encoding/base64"
+	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -187,14 +189,44 @@ func (s SecretHandlers) CreateMsgHandler(ctx echo.Context) error {
 // Accepts a 'token' query parameter. The message is deleted from Vault after retrieval,
 // making it accessible only once. Returns a JSON response with the message content.
 func (s SecretHandlers) GetMsgHandler(ctx echo.Context) error {
-	token := ctx.QueryParam("token")
+	return s.retrieveSecret(ctx, ctx.QueryParam("token"))
+}
+
+// RedeemMsgHandler retrieves a one-time secret using a token from a JSON body.
+func (s SecretHandlers) RedeemMsgHandler(ctx echo.Context) error {
+	req := ctx.Request()
+	mediaType, _, err := mime.ParseMediaType(req.Header.Get(echo.HeaderContentType))
+	if err != nil || mediaType != echo.MIMEApplicationJSON {
+		return echo.NewHTTPError(http.StatusUnsupportedMediaType, "content type must be application/json")
+	}
+
+	const maxRedeemBodyBytes = 4 * 1024
+	body, err := io.ReadAll(http.MaxBytesReader(ctx.Response(), req.Body, maxRedeemBodyBytes))
+	if err != nil {
+		var sizeErr *http.MaxBytesError
+		if errors.As(err, &sizeErr) {
+			return echo.NewHTTPError(http.StatusRequestEntityTooLarge, "request body too large")
+		}
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid redemption request")
+	}
+
+	var payload struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(body, &payload, json.RejectUnknownMembers(true)); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid redemption request")
+	}
+	return s.retrieveSecret(ctx, payload.Token)
+}
+
+func (s SecretHandlers) retrieveSecret(ctx echo.Context, token string) error {
 	if err := validateVaultToken(token); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 
 	m, err := s.store.Get(token)
 	if err != nil {
-		ctx.Logger().Errorf("Failed to retrieve secret: %v", err)
+		ctx.Logger().Errorf("Failed to retrieve secret: %v", redactTokenFromError(err, token))
 		return echo.NewHTTPError(http.StatusNotFound, "secret not found or already consumed")
 	}
 	r := &MsgResponse{

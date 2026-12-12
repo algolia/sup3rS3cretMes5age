@@ -291,7 +291,9 @@ curl -X POST -F 'msg=Check this file' -F 'file=@secret.pdf' http://localhost:808
 curl "http://localhost:8082/secret?token=s.abc123def456"
 ```
 
-⚠️ **Note**: After retrieval, the message and token are permanently deleted. Second attempts will fail.
+To keep the token out of the request URL, use `POST /secret/redeem` with `Content-Type: application/json` and a body containing a single `token` string. The JSON body can be up to 4 KiB.
+
+Both endpoints return the same `{"msg": ...}` response and can redeem text or attachment tokens. A valid token can only be redeemed once across both endpoints. An invalid token receives HTTP `400`, and an unavailable token receives HTTP `404`.
 
 ### Health Check
 
