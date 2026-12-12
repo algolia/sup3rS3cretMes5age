@@ -161,3 +161,16 @@ The first read should return the secret, and the second read should fail because
 ## License
 
 By contributing, you agree that your contributions are provided under the repository license (MIT).
+
+### Browser smoke tests
+
+With Node 20+, npm, Chrome and curl installed, run from the repository root:
+
+```sh
+npm ci --prefix tests
+go test -tags browser -run '^TestBrowser$' -count=1 ./internal
+```
+
+The test starts a loopback HTTP server with disposable in-process Vault. It
+exercises desktop and mobile layouts, including links created with curl.
+Use only synthetic data. Browser traces can contain one-time links.
