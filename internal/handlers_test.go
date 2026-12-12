@@ -211,6 +211,44 @@ func TestHTMLCachePolicies(t *testing.T) {
 	})
 }
 
+func TestHTMLLocalePreloads(t *testing.T) {
+	t.Chdir("../web")
+	previousLanguages := supportedLanguages
+	t.Cleanup(func() { supportedLanguages = previousLanguages })
+	require.NoError(t, InitSupportedLanguages("static/locales"))
+	server := NewServer(conf{}, NewSecretHandlers(&FakeSecretMsgStorer{}))
+	for _, tt := range []struct {
+		path           string
+		acceptLanguage string
+		language       string
+	}{
+		{"/msg?lang=DE-de", "fr", "de"},
+		{"/getmsg?lang=unknown", "de;q=0.4, ar;q=0.9", "ar"},
+		{"/msg", "unknown", "en"},
+		{"/health", "ar", ""},
+		{"/static/locales/en.json", "ar", ""},
+	} {
+		t.Run(tt.path, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
+			req.Header.Set("Accept-Language", tt.acceptLanguage)
+			rec := httptest.NewRecorder()
+			server.handler().ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusOK, rec.Code)
+			if tt.language == "" {
+				assert.Empty(t, rec.Header().Values("Link"))
+				return
+			}
+			assert.Equal(t, tt.language, rec.Header().Get("Content-Language"))
+			assert.Contains(t, rec.Header().Get("Vary"), "Accept-Language")
+			assert.Equal(t, []string{
+				"</static/locales-manifest.json>; rel=preload; as=fetch; crossorigin=anonymous",
+				"</static/locales/" + tt.language + ".json>; rel=preload; as=fetch; crossorigin=anonymous",
+			}, rec.Header().Values("Link"))
+		})
+	}
+}
+
 func TestGetMsgHandler(t *testing.T) {
 	tests := []struct {
 		name           string
