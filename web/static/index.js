@@ -39,7 +39,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // File sizes scale to human units (B, KB, MB, GB, TB); the number keeps
   // the page's locale formatting (grouping, decimal separator) and the
-  // unit symbols come from the locale files.
+  // unit symbols come from the locale files. Right-to-left pages wrap the
+  // Latin number and unit in an isolate so the unit stays after the number.
   const sizeUnits = [
     ['size_unit_b', 'B'], ['size_unit_kb', 'KB'], ['size_unit_mb', 'MB'],
     ['size_unit_gb', 'GB'], ['size_unit_tb', 'TB']
@@ -54,7 +55,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const number = new window.Intl.NumberFormat(document.documentElement.lang, {
       maximumFractionDigits: 1
     }).format(value);
-    return number + ' ' + translate(sizeUnits[unit][0], sizeUnits[unit][1]);
+    const size = number + ' ' + translate(sizeUnits[unit][0], sizeUnits[unit][1]);
+    return document.documentElement.dir === 'rtl' ? '\u2066' + size + '\u2069' : size;
   }
 
   function updateUploadFeedback() {

@@ -31,10 +31,29 @@
           <rect x="4" y="13" width="24" height="16" rx="4"/>
           <path d="m5 15 11 8 11-8"/>
         </svg>
-        sup3rS3cretMes5age
+        <span>sup3rS3cretMes5age</span>
       </div>
-      <div class="language-selector">
-        <select id="language-select" aria-label="Select language"></select>
+      <div class="preferences">
+        <div class="picker">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"/>
+            <path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/>
+          </svg>
+          <label class="visually-hidden" for="theme-select" data-i18n="theme">Theme</label>
+          <select id="theme-select">
+            <option value="system" data-i18n="theme_system">System</option>
+            <option value="light" data-i18n="theme_light">Light</option>
+            <option value="dark" data-i18n="theme_dark">Dark</option>
+          </select>
+        </div>
+        <div class="picker language-selector">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"/>
+            <ellipse cx="12" cy="12" rx="4" ry="9"/>
+            <path d="M3 12h18"/>
+          </svg>
+          <select id="language-select" aria-label="Select language"></select>
+        </div>
       </div>
     </header>
     <main class="send">
@@ -64,17 +83,9 @@
       </div>
     </main>
     <footer>
-      <div class="footer">
-        <label for="theme-select" data-i18n="theme">Theme</label>
-        <select id="theme-select">
-          <option value="system" data-i18n="theme_system">System</option>
-          <option value="light" data-i18n="theme_light">Light</option>
-          <option value="dark" data-i18n="theme_dark">Dark</option>
-        </select>
-        <a href="https://github.com/algolia/sup3rS3cretMes5age" target="_blank" rel="noopener noreferrer">
-            <img src="/static/icons/github.png" alt=""> GitHub
-        </a>
-      </div>
+      <a href="https://github.com/algolia/sup3rS3cretMes5age" target="_blank" rel="noopener noreferrer">
+        <img src="/static/icons/github.png" alt=""> GitHub
+      </a>
     </footer>
     <script type="module" src="/static/getmsg.js"></script>
   </body>
