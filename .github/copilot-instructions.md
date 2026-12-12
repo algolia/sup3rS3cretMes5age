@@ -229,7 +229,6 @@ Other agents (Claude Code, or any coding agent with GitHub access) triage Copilo
 │   ├── index.js, getmsg.js, utils.js  # Frontend logic (classic scripts; utils.js defines $ helpers)
 │   ├── locales/                       # Localization files (e.g., en.json, fr.json)
 │   ├── application.css                # Styling (includes .hidden utility for CSP-safe initial state)
-│   ├── clipboard-2.0.11.min.js        # Vendored copy functionality (lint-ignored)
 │   ├── montserrat.css                 # Font definitions
 │   ├── robots.txt                     # Search engine rules
 │   ├── fonts/                         # Self-hosted Montserrat font files

@@ -23,6 +23,8 @@
   "reveal_message": "Mostra il messaggio",
   "reveal_once_warning": "Puoi leggere questo messaggio una sola volta.",
   "copy_button": "Copia negli appunti",
+  "message_copied": "Messaggio copiato.",
+  "copy_message_manually": "Seleziona e copia il messaggio.",
   "clear_message": "Cancella messaggio",
   "new_message_button": "Invia un messaggio segreto",
   "24h": "24h",

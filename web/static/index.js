@@ -6,7 +6,7 @@
  * All event handlers are CSP-compliant.
  */
 
-import { $, $$, setupLanguage, translate } from './utils.js';
+import { $, $$, setupLanguage, translate, copyField } from './utils.js';
 
 document.addEventListener('DOMContentLoaded', function() {
   setupLanguage();
@@ -120,19 +120,25 @@ document.addEventListener('DOMContentLoaded', function() {
     setLinkReady(false);
   }
 
-  copy.addEventListener('click', () => {
-    if (!link.value) {
+  copy.addEventListener('click', async () => {
+    const value = link.value;
+    if (!value) {
       return;
     }
-    copied.hidden = !tryCopyLink(link.value);
-    copyHelp.hidden = !copied.hidden;
-    if (copied.hidden) {
+    const success = await copyField(link);
+    if (link.value !== value) {
+      return;
+    }
+
+    copied.hidden = !success;
+    copyHelp.hidden = success;
+    if (success) {
+      link.type = 'password';
+      copy.focus();
+    } else {
       link.type = 'text';
       link.focus();
       link.select();
-    } else {
-      link.type = 'password';
-      copy.focus();
     }
   });
   $('#create-another').addEventListener('click', () => {
@@ -238,21 +244,4 @@ function shareURL(token, filetoken, filename, fragment) {
     ? '&filetoken=' + encodeURIComponent(filetoken) + '&filename=' + encodeURIComponent(filename)
     : '';
   return `${window.location.origin}/getmsg${delimiter}${tokenParam}${fileParams}`;
-}
-
-function tryCopyLink(value) {
-  const buffer = document.createElement('textarea');
-  buffer.className = 'copy-buffer';
-  buffer.readOnly = true;
-  buffer.value = value;
-  document.body.append(buffer);
-  buffer.focus({ preventScroll: true });
-  buffer.select();
-  try {
-    return document.execCommand('copy');
-  } catch {
-    return false;
-  } finally {
-    buffer.remove();
-  }
 }

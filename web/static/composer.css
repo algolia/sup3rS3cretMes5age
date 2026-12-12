@@ -132,9 +132,3 @@
 #copy-complete {
   color: var(--success, #b0f8d7);
 }
-
-.copy-buffer {
-  position: fixed;
-  inset-block-start: 0;
-  inset-inline-start: -10000px;
-}

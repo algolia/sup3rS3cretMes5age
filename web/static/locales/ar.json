@@ -23,6 +23,8 @@
   "reveal_message": "إظهار الرسالة",
   "reveal_once_warning": "يمكنك قراءة هذه الرسالة مرة واحدة فقط.",
   "copy_button": "نسخ إلى الحافظة",
+  "message_copied": "تم نسخ الرسالة.",
+  "copy_message_manually": "حدّد الرسالة وانسخها.",
   "clear_message": "مسح الرسالة",
   "new_message_button": "إرسال رسالة سرية",
   "24h": "24 ساعة",

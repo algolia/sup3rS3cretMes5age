@@ -23,6 +23,8 @@
   "reveal_message": "חשיפת ההודעה",
   "reveal_once_warning": "אפשר לקרוא את ההודעה הזו פעם אחת בלבד.",
   "copy_button": "העתקה ללוח",
+  "message_copied": "ההודעה הועתקה.",
+  "copy_message_manually": "יש לבחור את ההודעה ולהעתיק אותה.",
   "clear_message": "ניקוי ההודעה",
   "new_message_button": "שליחת הודעה סודית",
   "24h": "24 שעות",

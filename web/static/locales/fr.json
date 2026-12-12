@@ -23,6 +23,8 @@
   "reveal_message": "Révéler le message",
   "reveal_once_warning": "Vous ne pouvez lire ce message qu’une seule fois.",
   "copy_button": "Copier dans le presse-papier",
+  "message_copied": "Message copié.",
+  "copy_message_manually": "Sélectionnez et copiez le message.",
   "clear_message": "Effacer le message",
   "new_message_button": "Envoyer un message secret",
   "24h": "24h",
