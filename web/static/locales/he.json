@@ -33,6 +33,8 @@
   "link_ready": "הקישור מוכן",
   "expires_at": "בתוקף עד {time}",
   "share_link": "קישור לשיתוף",
+  "show_link": "הצגת הקישור",
+  "hide_link": "הסתרת הקישור",
   "copy_link": "העתקת הקישור",
   "create_another": "יצירת קישור נוסף",
   "link_copied": "הקישור הועתק.",

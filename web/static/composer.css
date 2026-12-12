@@ -101,15 +101,35 @@
   margin-block-end: .5rem;
 }
 
+.share-field { position: relative; }
+
 #url {
   inline-size: 100%;
-  padding: .65rem;
+  padding: .65rem 3.25rem .65rem .65rem;
   border: 1px solid var(--border, currentColor);
   border-radius: .4rem;
   color: var(--ink, #12121f);
   background: var(--surface, white);
   font: inherit;
 }
+
+#toggle-link {
+  position: absolute;
+  inset-inline-end: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.75rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--muted);
+  outline-offset: -3px;
+}
+
+#toggle-link:hover { color: var(--primary); }
+#url[type="password"] + #toggle-link .eye-slash { display: none; }
+#url::-ms-reveal { display: none; }
 
 .link-actions {
   display: flex;

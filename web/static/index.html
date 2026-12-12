@@ -81,7 +81,16 @@
           <h1 id="link-ready" tabindex="-1" data-i18n="link_ready">Link ready</h1>
           <p class="subtitle"><time id="link-expiry"></time></p>
           <label for="url" data-i18n="share_link">Share link</label>
-          <input id="url" type="password" dir="ltr" autocomplete="off" readonly>
+          <div class="share-field" dir="ltr">
+            <input id="url" type="password" autocomplete="off" readonly>
+            <button id="toggle-link" type="button" aria-controls="url" hidden>
+              <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                <circle cx="12" cy="12" r="3"/>
+                <path class="eye-slash" d="M3 3l18 18"/>
+              </svg>
+            </button>
+          </div>
           <div class="link-actions">
             <button class="btn clipboard" type="button" data-i18n="copy_link">Copy link</button>
             <button id="create-another" type="button" data-i18n="create_another">Create another</button>

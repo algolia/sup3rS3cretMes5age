@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 
-module.exports = async ({ page }) => {
+module.exports = async ({ page, mobile }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined });
     document.execCommand = action => {
@@ -28,9 +28,21 @@ module.exports = async ({ page }) => {
   const value = await shareLink.inputValue();
   assert.equal(await shareLink.getAttribute('type'), 'password');
   assert.ok(value.endsWith('/getmsg?token=disposable-share'));
+  const show = page.getByRole('button', { name: 'Show link' });
+  const hide = page.getByRole('button', { name: 'Hide link' });
+  if (mobile) await show.tap();
+  else await show.press('Enter');
+  assert.equal(await shareLink.getAttribute('type'), 'text');
+  assert.ok(await shareLink.inputValue() === value);
+  await hide.press('Space');
+  assert.equal(await shareLink.getAttribute('type'), 'password');
+  await show.click();
+
   const copy = page.getByRole('button', { name: 'Copy link' });
   await copy.press('Enter');
   await page.getByText('Link copied.').waitFor();
+  assert.equal(await shareLink.getAttribute('type'), 'password');
+  await show.waitFor();
   assert.ok(await page.evaluate(expected => window.copiedFixture === expected, value));
 
   await page.evaluate(() => { window.copyBlocked = true; });
@@ -43,7 +55,12 @@ module.exports = async ({ page }) => {
 
   await page.locator('#language-select').selectOption('he');
   await expiry.filter({ hasText: 'בתוקף עד' }).waitFor();
+  await page.getByRole('button', { name: 'הסתרת הקישור' }).click();
+  assert.equal(await shareLink.getAttribute('type'), 'password');
+  assert.ok(await page.locator('#copy-fallback').isHidden());
+  await page.getByRole('button', { name: 'הצגת הקישור' }).click();
   await page.locator('#create-another').press('Enter');
+  assert.equal(await shareLink.getAttribute('type'), 'password');
   await message.waitFor();
   assert.equal(await message.inputValue(), '');
   assert.equal(await page.locator('#file-input').inputValue(), '');
