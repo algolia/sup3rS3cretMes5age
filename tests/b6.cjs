@@ -79,28 +79,28 @@ module.exports = async ({ page }) => {
 
   await open('/getmsg?token=disposable-text&lang=en#token=other');
   await revealButton.press('Enter');
-  await message.waitFor();
-  assert.equal(await message.inputValue(), 'Invalid or missing token');
+  await page.locator('#message-unavailable').waitFor();
+  await message.waitFor({ state: 'hidden' });
   verifyRequests([]);
 
   await open('/getmsg?token=disposable-text&token=other&lang=en');
   await revealButton.press('Enter');
-  await message.waitFor();
-  assert.equal(await message.inputValue(), 'Invalid or missing token');
+  await page.locator('#message-unavailable').waitFor();
+  await message.waitFor({ state: 'hidden' });
   verifyRequests([]);
 
   await open('/getmsg?lang=en#token=disposable-text');
   await page.reload();
   await revealButton.press('Enter');
-  await message.waitFor();
-  assert.equal(await message.inputValue(), 'Invalid or missing token');
+  await page.locator('#message-unavailable').waitFor();
+  await message.waitFor({ state: 'hidden' });
   verifyRequests([]);
 
   mode = 'redirect';
   await open('/getmsg?token=disposable-text&lang=en');
   await revealButton.press('Enter');
-  await message.waitFor();
-  assert.equal(await message.inputValue(), 'Message was already deleted :(');
+  await page.locator('#reveal-network-error').waitFor();
+  await message.waitFor({ state: 'hidden' });
   verifyRequests(['disposable-text']);
 
   mode = 'hold';

@@ -6,7 +6,7 @@
  * with automatic base64 decoding. All event handlers are CSP-compliant.
  */
 
-import { $, isValidLanguage, primaryLanguageTag, setupLanguage, translate, whenLanguageReady } from './utils.js';
+import { $, isValidLanguage, primaryLanguageTag, setupLanguage, whenLanguageReady } from './utils.js';
 
 // Initialize clipboard and language manager on DOMContentLoaded
 document.addEventListener('DOMContentLoaded', function() {
@@ -76,17 +76,22 @@ const revealButton = $('#reveal-message');
 const revealPanel = $('#reveal-panel');
 const clearButton = $('#clear-message');
 const newMessageButton = $('.encrypt[name="newMsg"]');
+const copyButton = $('.clipboard');
+const actions = $('.button');
 let revealRequest;
+let activeStatus;
 
 function clearMessage() {
     pendingLink = null;
     revealRequest?.abort();
+    activeStatus?.classList.add('hidden');
+    activeStatus = undefined;
     $('#textarea1').value = '';
     $('.input-field').classList.add('hidden');
-    $('.clipboard').classList.add('hidden');
+    copyButton.classList.add('hidden');
     clearButton.classList.add('hidden');
     revealPanel.classList.add('hidden');
-    $('.button').classList.remove('hidden');
+    actions.classList.remove('hidden');
     revealButton.disabled = true;
 }
 
@@ -113,8 +118,8 @@ window.addEventListener('hashchange', () => {
     pendingLink = captureLink();
     revealButton.disabled = false;
     revealPanel.classList.remove('hidden');
-    $('.button').classList.add('hidden');
-    $('.clipboard').classList.remove('hidden');
+    actions.classList.add('hidden');
+    copyButton.classList.remove('hidden');
     clearButton.classList.remove('hidden');
 });
 
@@ -139,22 +144,46 @@ newMessageButton.addEventListener('click', async function() {
 });
 
 async function redeem(token, signal) {
-    const response = await fetch('/secret/redeem', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
-        cache: 'no-store',
-        redirect: 'error',
-        signal
-    });
-    if (!response.ok) {
-        throw new Error('Unable to retrieve the secret');
+    try {
+        const response = await fetch('/secret/redeem', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token }),
+            cache: 'no-store',
+            redirect: 'error',
+            signal
+        });
+        if (!response.ok) {
+            return { status: response.status };
+        }
+        const data = await response.json();
+        if (typeof data?.msg === 'string') {
+            return { msg: data.msg };
+        }
+    } catch {
+        // Network and malformed response details stay out of the UI and logs.
     }
-    const data = await response.json();
-    if (typeof data.msg !== 'string') {
-        throw new Error('Invalid secret response');
+    return {};
+}
+
+function showStatus(selector) {
+    activeStatus = $(selector);
+    activeStatus.classList.remove('hidden');
+    return activeStatus;
+}
+
+function showRevealError(status) {
+    revealPanel.classList.add('hidden');
+    copyButton.classList.add('hidden');
+    clearButton.classList.add('hidden');
+    actions.classList.remove('hidden');
+    let selector = '#reveal-network-error';
+    if (status === 400 || status === 404) {
+        selector = '#message-unavailable';
+    } else if (status === 429) {
+        selector = '#reveal-rate-limited';
     }
-    return data.msg;
+    showStatus(selector).focus();
 }
 
 // Consume the captured credentials once, after the deliberate reveal.
@@ -169,38 +198,33 @@ async function showSecret() {
     pendingLink = null;
     const signal = request.signal;
 
-    if (!link) {
-        await whenLanguageReady();
-        if (!signal.aborted) {
-            showMsg(translate('invalid_token', 'Invalid or missing token'));
-        }
-        return;
-    }
-
-    let message;
-    try {
-        message = await redeem(link.token, signal);
-    } catch {
-        await whenLanguageReady();
-        if (!signal.aborted) {
-            showMsg(translate('message_already_deleted', 'Message was already deleted :('));
-        }
-        return;
-    }
+    const result = link ? await redeem(link.token, signal) : { status: 404 };
     if (signal.aborted) {
         return;
     }
-    showMsg(message);
+    if (result.msg === undefined) {
+        await whenLanguageReady();
+        if (!signal.aborted) {
+            showRevealError(result.status);
+        }
+        return;
+    }
+    showMsg(result.msg);
 
     if (link.filetoken) {
+        const attachment = await redeem(link.filetoken, signal);
+        if (signal.aborted) {
+            return;
+        }
         try {
-            const attachment = await redeem(link.filetoken, signal);
-            if (!signal.aborted) {
-                saveData(attachment, link.filename);
+            if (attachment.msg !== undefined) {
+                saveData(attachment.msg, link.filename);
+                return;
             }
         } catch {
-            // Keep the message visible if an attachment cannot be retrieved.
+            // Invalid file data produces the same notice as a failed download.
         }
+        showStatus('#attachment-unavailable');
     }
 }
 
@@ -208,7 +232,7 @@ function showMsg(msg) {
     $('#textarea1').value = msg;
     revealPanel.classList.add('hidden');
     $('.input-field').classList.remove('hidden');
-    $('.button').classList.remove('hidden');
+    actions.classList.remove('hidden');
     $('#textarea1').focus();
 }
 
