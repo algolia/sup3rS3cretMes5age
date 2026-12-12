@@ -1,4 +1,8 @@
 {
+  "theme": "Tema",
+  "theme_system": "Sistema",
+  "theme_light": "Claro",
+  "theme_dark": "Oscuro",
   "secret_message": "Mensaje Secreto",
   "send_secret_message": "Enviar un mensaje secreto de uso único y de solo lectura",
   "paste_message": "Pegue su mensaje aquí",

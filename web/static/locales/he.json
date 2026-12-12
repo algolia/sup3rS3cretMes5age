@@ -1,4 +1,8 @@
 {
+  "theme": "ערכת נושא",
+  "theme_system": "מערכת",
+  "theme_light": "בהירה",
+  "theme_dark": "כהה",
   "secret_message": "הודעה סודית",
   "send_secret_message": "שלחו הודעה סודית לקריאה חד-פעמית בלבד",
   "paste_message": "הדביקו כאן את ההודעה שלכם",

@@ -1,4 +1,8 @@
 {
+  "theme": "Design",
+  "theme_system": "System",
+  "theme_light": "Hell",
+  "theme_dark": "Dunkel",
   "secret_message": "Geheimnachricht",
   "send_secret_message": "Senden Sie eine geheime Einmal-Nachricht, nur lesbar",
   "paste_message": "Fügen Sie Ihre Nachricht hier ein",
