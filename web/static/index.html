@@ -29,7 +29,7 @@
         </div>
         <h1 data-i18n="secret_message">Secret Message</h1>
         <p class="subtitle" data-i18n="send_secret_message">Send a secret one-time read only message</p>
-        <form id="secretform" action="/no-internet" method="POST" enctype="multipart/form-data">
+        <form id="secretform" autocomplete="off" action="/no-internet" method="POST" enctype="multipart/form-data">
           <div class="input-field">
             <span data-i18n="upload_file">Upload Secret File:</span>
             <div class="custom-file-input">
@@ -61,7 +61,7 @@
           <p class="subtitle" data-i18n="success_message">Your message has been securely sent!</p>
           <p class="subtitle" data-i18n="success_copy">Click the button below to copy the link to your clipboard</p>
           <div class="output-field">
-            <textarea id="url" class="textarea" readonly></textarea>
+            <textarea id="url" class="textarea" autocomplete="off" readonly></textarea>
           </div>
           <div class="button">
             <button class="btn clipboard" data-clipboard-target="#url" data-i18n="copy_to_clipboard">Copy to Clipboard</button>

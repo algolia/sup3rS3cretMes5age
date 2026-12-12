@@ -14,6 +14,7 @@
   "get_secret_message": "Obtenez votre message secret à usage unique et en lecture seule",
   "drag_slider": "Faites glisser le curseur pour afficher le message secret",
   "copy_button": "Copier dans le presse-papier",
+  "clear_message": "Effacer le message",
   "new_message_button": "Envoyer un message secret",
   "24h": "24h",
   "48h": "48h",

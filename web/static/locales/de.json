@@ -14,6 +14,7 @@
   "get_secret_message": "Holen Sie sich Ihre geheime Einmal-Nachricht, nur lesbar",
   "drag_slider": "Ziehen Sie den Schieberegler, um die Geheimnachricht anzuzeigen",
   "copy_button": "In die Zwischenablage kopieren",
+  "clear_message": "Nachricht leeren",
   "new_message_button": "Eine geheime Nachricht senden",
   "24h": "24h",
   "48h": "48h",
