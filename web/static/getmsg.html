@@ -53,10 +53,12 @@
           <p id="attachment-unavailable" class="hidden" data-i18n="attachment_unavailable">The attachment could not be downloaded.</p>
         </div>
         <div class="button hidden">
-          <button class="btn clipboard" type="submit" data-clipboard-target="#textarea1" data-i18n="copy_button">Copy to clipboard</button>
+          <button class="btn clipboard" type="submit" data-i18n="copy_button">Copy to clipboard</button>
           <button id="clear-message" class="encrypt" type="button" data-i18n="clear_message">Clear message</button>
           <button class="btn encrypt" type="submit" name="newMsg" data-i18n="new_message_button">Send a secret message</button>
         </div>
+        <p id="message-copied" role="status" data-i18n="message_copied" hidden>Message copied.</p>
+        <p id="message-copy-fallback" role="status" data-i18n="copy_message_manually" hidden>Select and copy the message.</p>
       </div>
     </main>
     <footer>
@@ -72,7 +74,6 @@
         </a>
       </div>
     </footer>
-    <script type="text/javascript" src="/static/clipboard-2.0.11.min.js"></script>
     <script type="module" src="/static/getmsg.js"></script>
   </body>
 </html>

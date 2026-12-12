@@ -23,6 +23,8 @@
   "reveal_message": "Pokaż wiadomość",
   "reveal_once_warning": "Tę wiadomość można przeczytać tylko raz.",
   "copy_button": "Kopiuj do schowka",
+  "message_copied": "Wiadomość skopiowana.",
+  "copy_message_manually": "Zaznacz i skopiuj wiadomość.",
   "clear_message": "Wyczyść wiadomość",
   "new_message_button": "Wyślij tajną wiadomość",
   "24h": "24h",

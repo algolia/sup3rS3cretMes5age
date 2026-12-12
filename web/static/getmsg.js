@@ -6,13 +6,10 @@
  * with automatic base64 decoding. All event handlers are CSP-compliant.
  */
 
-import { $, isValidLanguage, primaryLanguageTag, setupLanguage, whenLanguageReady } from './utils.js';
+import { $, copyField, isValidLanguage, primaryLanguageTag, setupLanguage, whenLanguageReady } from './utils.js';
 
-// Initialize clipboard and language manager on DOMContentLoaded
+// Initialize language manager on DOMContentLoaded
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialize clipboard functionality
-    new ClipboardJS('.btn');
-
     // Initialize language manager; dynamic error rendering awaits it through
     // whenLanguageReady(), which also covers in-flight language switches
     setupLanguage();
@@ -81,12 +78,38 @@ const actions = $('.button');
 let revealRequest;
 let activeStatus;
 
+const messageCopied = $('#message-copied');
+const messageCopyHelp = $('#message-copy-fallback');
+
+copyButton.addEventListener('click', async () => {
+    const field = $('#textarea1');
+    const value = field.value;
+    if (!value) {
+        return;
+    }
+    const success = await copyField(field);
+    if (field.value !== value) {
+        return;
+    }
+
+    messageCopied.hidden = !success;
+    messageCopyHelp.hidden = success;
+    if (success) {
+        copyButton.focus();
+    } else {
+        field.focus();
+        field.select();
+    }
+});
+
 function clearMessage() {
     pendingLink = null;
     revealRequest?.abort();
     activeStatus?.classList.add('hidden');
     activeStatus = undefined;
     $('#textarea1').value = '';
+    messageCopied.hidden = true;
+    messageCopyHelp.hidden = true;
     $('.input-field').classList.add('hidden');
     copyButton.classList.add('hidden');
     clearButton.classList.add('hidden');

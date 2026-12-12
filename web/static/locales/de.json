@@ -23,6 +23,8 @@
   "reveal_message": "Nachricht anzeigen",
   "reveal_once_warning": "Du kannst diese Nachricht nur einmal lesen.",
   "copy_button": "In die Zwischenablage kopieren",
+  "message_copied": "Nachricht kopiert.",
+  "copy_message_manually": "Markiere und kopiere die Nachricht.",
   "clear_message": "Nachricht leeren",
   "new_message_button": "Eine geheime Nachricht senden",
   "24h": "24h",

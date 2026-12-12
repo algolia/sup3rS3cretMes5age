@@ -58,14 +58,11 @@ The web interface is built with modern **vanilla JavaScript** (ES6 modules) and 
 
 | Dependency | Size | Purpose |
 |------------|------|----------|
-| ClipboardJS v2.0.11 | 8.9KB | Copy to clipboard functionality |
 | Montserrat Font | 46KB | Self-hosted typography |
 | Custom CSS | 3.3KB | Application styling (minified) |
 | Translation files | ~1KB each | i18n support (loaded on-demand) |
 
 ✅ **No external CDNs or tracking** - All dependencies are self-hosted for privacy and security.
-
-📦 **Total JavaScript bundle size**: 8.9KB (previously 98KB with jQuery)
 
 🌍 **Internationalization**: 8 languages supported (Arabic, English, French, German, Hebrew, Italian, Polish, Spanish)
 - Translations loaded asynchronously on-demand
@@ -519,7 +516,6 @@ go vet ./...
 │   ├── montserrat.css       # Font-face declarations
 │   ├── robots.txt           # Crawler directives
 │   ├── locales-manifest.json # Generated language list (see i18n section)
-│   ├── clipboard-2.0.11.min.js
 │   ├── fonts/               # Self-hosted font files
 │   ├── icons/               # Favicon / PWA icons
 │   └── locales/             # Translation files
@@ -571,4 +567,3 @@ This project is built on the shoulders of giants:
 - **[HashiCorp Vault](https://www.vaultproject.io/)** - Secure secret storage backend
 - **[Echo](https://echo.labstack.com/)** - High performance Go web framework
 - **[Let's Encrypt](https://letsencrypt.org/)** - Free SSL/TLS certificates
-- **[ClipboardJS](https://clipboardjs.com/)** - Modern clipboard functionality

@@ -26,6 +26,42 @@ export function $$(selector) {
   return document.querySelectorAll(selector);
 }
 
+// Copy from a field the user can select manually if both clipboard paths fail.
+export async function copyField(field) {
+  const value = field.value;
+  try {
+    if (window.navigator.clipboard?.writeText) {
+      await window.navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // Permission or platform support can vary even in a secure context.
+  }
+
+  if (field.value !== value) {
+    return false;
+  }
+
+  const buffer = document.createElement('textarea');
+  Object.assign(buffer.style, {
+    position: 'fixed',
+    insetBlockStart: '0',
+    insetInlineStart: '-10000px'
+  });
+  buffer.readOnly = true;
+  buffer.value = value;
+  document.body.append(buffer);
+  try {
+    buffer.focus({ preventScroll: true });
+    buffer.select();
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    buffer.remove();
+  }
+}
+
 // Language management functions - simplified and fixed
 // Request ID counter to prevent race conditions in language switching
 let translationRequestId = 0;
