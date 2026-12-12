@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -32,6 +33,8 @@ type conf struct {
 	// X-Forwarded-For headers may be used to identify clients for rate
 	// limiting. Empty (the default) means headers are never trusted.
 	TrustedProxies []*net.IPNet
+	// MaxFileBytes limits the raw attachment size. Zero disables this limit.
+	MaxFileBytes int64
 }
 
 // Environment variable names for application configuration.
@@ -54,6 +57,8 @@ const (
 	AllowedOriginsVarenv = "SUPERSECRETMESSAGE_ALLOWED_ORIGINS"
 	// TrustedProxiesVarenv is the environment variable for the trusted proxy networks.
 	TrustedProxiesVarenv = "SUPERSECRETMESSAGE_TRUSTED_PROXIES"
+	// MaxFileBytesVarenv is the environment variable for the optional attachment limit.
+	MaxFileBytesVarenv = "SUPERSECRETMESSAGE_MAX_FILE_BYTES"
 )
 
 // LoadConfig loads and validates application configuration from environment variables.
@@ -102,6 +107,13 @@ func LoadConfig() conf {
 	}
 
 	cnf.TrustedProxies = parseTrustedProxies(os.Getenv(TrustedProxiesVarenv))
+	if raw := os.Getenv(MaxFileBytesVarenv); raw != "" {
+		limit, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || limit < 0 {
+			log.Fatalf("%s must be a non-negative integer", MaxFileBytesVarenv)
+		}
+		cnf.MaxFileBytes = limit
+	}
 
 	log.Println("[INFO] HTTP Binding Address:", cnf.HttpBindingAddress)
 	log.Println("[INFO] HTTPS Binding Address:", cnf.HttpsBindingAddress)
