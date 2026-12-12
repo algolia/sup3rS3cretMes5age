@@ -19,7 +19,7 @@ Read more about the reasoning behind this project in the [relevant blog post](ht
 
 - **🔥 Self-Destructing Messages**: Messages are automatically deleted after first read
 - **⏰ Configurable TTL**: Set custom expiration times (default 48h, max 7 days)
-- **📎 File Upload Support**: Share files up to 50MB with base64 encoding
+- **📎 File Upload Support**: Share files with a deployment-configurable size limit
 - **🔐 Vault-Backed Security**: Uses HashiCorp Vault's cubbyhole for tamper-proof storage
 - **🎫 One-Time Tokens**: Vault tokens with exactly 2 uses (create + retrieve)
 - **🚦 Rate Limiting**: Built-in protection (10 requests/second, burst 20)
@@ -137,7 +137,7 @@ export VAULT_DEV_ROOT_TOKEN_ID="$(openssl rand -hex 24)"
 docker compose -f deploy/docker-compose.yml up --build -d
 ```
 
-The [Compose stack](deploy/docker-compose.yml) uses the same dev token for both containers and ignores the host’s `VAULT_TOKEN`.
+The [Compose stack](deploy/docker-compose.yml) uses the same dev token for both containers and ignores the host’s `VAULT_TOKEN`. It defaults to an attachment limit of 786,432 bytes (768 KiB). Set `SUPERSECRETMESSAGE_MAX_FILE_BYTES` to override it, or set it to `0` to disable the attachment limit.
 
 By default, the application runs on **port 8082** in HTTP mode: [http://localhost:8082](http://localhost:8082)
 
@@ -247,7 +247,7 @@ For full documentation, see the [Helm Chart README](deploy/charts/README.md)
 |-----------|------|----------|-------------|
 | `msg` | string | Yes | The secret message content |
 | `ttl` | string | No | Time-to-live (default: 48h, max: 168h) |
-| `file` | file | No | File to upload (max 50MB) |
+| `file` | file | No | File to upload, subject to the deployment and storage limits |
 
 **Response**:
 ```json
@@ -331,6 +331,10 @@ o secret-file.txt
 * `SUPERSECRETMESSAGE_TLS_CERT_KEY_FILEPATH`: certificate key filepath to use for "manual" TLS.
 * `SUPERSECRETMESSAGE_VAULT_PREFIX`: vault prefix for secrets (default `cubbyhole/`)
 * `SUPERSECRETMESSAGE_TRUSTED_PROXIES`: comma-separated list of trusted proxy IP addresses or CIDR networks (e.g. `10.0.0.1,192.168.0.0/16`). When set, clients are identified from `X-Forwarded-For` **only** for requests whose connection peer is one of these proxies; otherwise the connection peer itself is used. Leave unset when the application is directly exposed: without it, `X-Forwarded-For` is never honored, which prevents rate-limit bypass through spoofed headers. The same list decides whose `X-Forwarded-Proto` is believed by the HTTPS redirect and HSTS: private-network peers (the usual in-cluster ingress controller) are always trusted, but a proxy or load balancer connecting from a **public** address must be listed here, otherwise `SUPERSECRETMESSAGE_HTTPS_REDIRECT_ENABLED=true` redirects in a loop. That proxy must also overwrite `X-Forwarded-Proto` rather than pass the client's value through.
+
+* `SUPERSECRETMESSAGE_MAX_FILE_BYTES`: optional integer limit in bytes for the raw attachment. Leave unset or use `0` to disable this limit. When enabled, a larger file returns HTTP `413` before either secret is stored. Browser clients can read the active value from `GET /config` as `{"maxFileBytes":786432}` or `{"maxFileBytes":0}` when disabled.
+
+The HTTP body limit is 50 MiB and includes multipart overhead. Attachments grow by about one third when base64-encoded for Vault, and Vault adds its own overhead. Vault 1.21.4 defaults to 1 MiB per JSON string, which fits 768 KiB of raw attachment bytes. For larger files, verify the Vault listener’s `max_json_string_value_length` setting and storage backend alongside the HTTP body limit.
 
 ## Configuration examples
 

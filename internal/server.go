@@ -65,7 +65,7 @@ func NewServer(cnf conf, handlers *SecretHandlers) *Server {
 	}
 
 	setupMiddlewares(e, cnf)
-	setupRoutes(e, handlers)
+	setupRoutes(e, handlers, cnf.MaxFileBytes)
 
 	return s
 }
@@ -487,7 +487,7 @@ func setupMiddlewares(e *echo.Echo, cnf conf) {
 // setupRoutes registers all HTTP endpoints and static file routes.
 // API endpoints: GET/POST /secret (secret management), ANY /health (health check), GET / (redirect).
 // Static routes: /msg and /getmsg (HTML pages), /static (assets), /robots.txt (SEO).
-func setupRoutes(e *echo.Echo, handlers *SecretHandlers) {
+func setupRoutes(e *echo.Echo, handlers *SecretHandlers, maxFileBytes int64) {
 	e.GET("/", redirectHandler)
 
 	e.File("/robots.txt", "static/robots.txt")
@@ -496,7 +496,13 @@ func setupRoutes(e *echo.Echo, handlers *SecretHandlers) {
 
 	// API secret endpoints
 	e.GET("/secret", handlers.GetMsgHandler)
-	e.POST("/secret", handlers.CreateMsgHandler)
+	createHandlers := *handlers
+	createHandlers.maxFileBytes = maxFileBytes
+	e.POST("/secret", createHandlers.CreateMsgHandler)
+	e.GET("/config", func(ctx echo.Context) error {
+		ctx.Response().Header().Set(echo.HeaderCacheControl, "no-store")
+		return ctx.JSON(http.StatusOK, map[string]int64{"maxFileBytes": maxFileBytes})
+	})
 
 	// HTML page handlers
 	e.GET("/msg", indexHandler)
