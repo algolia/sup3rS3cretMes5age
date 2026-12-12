@@ -77,18 +77,18 @@
           <p id="create-status" role="status" data-i18n="creating_link" hidden>Creating secure link…</p>
           <p id="create-error" role="alert" hidden></p>
         </form>
-        <div class="divider"></div>
-        <div class="success-encrypted">
-          <h1 data-i18n="secret_message">Secret Message</h1>
-          <p class="subtitle" data-i18n="success_message">Your message has been securely sent!</p>
-          <p class="subtitle" data-i18n="success_copy">Click the button below to copy the link to your clipboard</p>
-          <div class="output-field">
-            <textarea id="url" class="textarea" autocomplete="off" readonly></textarea>
+        <section class="success-encrypted" aria-labelledby="link-ready" hidden>
+          <h1 id="link-ready" tabindex="-1" data-i18n="link_ready">Link ready</h1>
+          <p class="subtitle"><time id="link-expiry"></time></p>
+          <label for="url" data-i18n="share_link">Share link</label>
+          <input id="url" type="password" dir="ltr" autocomplete="off" readonly>
+          <div class="link-actions">
+            <button class="btn clipboard" type="button" data-i18n="copy_link">Copy link</button>
+            <button id="create-another" type="button" data-i18n="create_another">Create another</button>
           </div>
-          <div class="button">
-            <button class="btn clipboard" data-clipboard-target="#url" data-i18n="copy_to_clipboard">Copy to Clipboard</button>
-          </div>
-        </div>
+          <p id="copy-complete" role="status" data-i18n="link_copied" hidden>Link copied.</p>
+          <p id="copy-fallback" role="status" data-i18n="copy_link_manually" hidden>Select and copy the link.</p>
+        </section>
       </div>
     </main>
     <footer>
@@ -98,7 +98,6 @@
         </a>
       </div>
     </footer>
-    <script type="text/javascript" src="/static/clipboard-2.0.11.min.js"></script>
     <script type="module" src="/static/index.js"></script>
   </body>
 </html>
