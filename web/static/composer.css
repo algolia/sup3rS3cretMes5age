@@ -27,8 +27,21 @@
   gap: .5rem;
 }
 
-.composer-fields .custom-file-input {
-  margin-block: .5rem;
+.attachment-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  margin-block-end: .5rem;
+}
+
+#file-size { margin: 0; font-size: .8125rem; }
+
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
 }
 
 .composer-fields .file-label {
@@ -58,22 +71,19 @@
 
 .composer-actions {
   justify-content: space-between;
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid var(--line);
 }
 
 .composer-actions .encrypt {
   min-width: min(100%, 13rem);
-  height: auto;
-  min-height: 2.5rem;
-  margin: 0;
-  padding-block: .5rem;
-  line-height: 1.25;
+  min-height: 2.75rem;
 }
 
 .composer-fields:disabled {
   opacity: .75;
 }
 
-#file-size,
 #create-status,
 #create-error {
   margin-block: .5rem 0;
@@ -90,11 +100,11 @@
 }
 
 .composer-fields .input-field { margin: 0; }
-.composer-attachment > div:first-child { font-size: .9rem; font-weight: 600; }
-.composer-actions { padding-block-start: 1.25rem; border-block-start: 1px solid var(--line); }
-.composer-actions .encrypt { min-height: 2.75rem; }
-.file-button svg { vertical-align: -.2em; margin-inline-end: .4em; }
-
+@media (max-width: 38rem) {
+  .composer-actions .encrypt { width: 100%; }
+  .composer-actions { gap: 1rem; }
+  .composer-actions .ttl { width: 100%; justify-content: space-between; }
+}
 
 .success-encrypted label {
   display: block;
@@ -135,7 +145,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: .75rem;
-  margin-block: 1rem;
+  margin-block-start: 1rem;
 }
 
 .link-actions button {

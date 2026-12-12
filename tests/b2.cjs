@@ -56,6 +56,12 @@ module.exports = async ({ page }) => {
   await page.locator('#url').waitFor();
   assert.equal(uploads, 3);
 
+  config = { maxFileBytes: 1048576 };
+  await page.goto('/msg?lang=en');
+  await feedback.filter({ hasText: 'Maximum file size: 1 MB' }).waitFor();
+  await selectFile(1000);
+  assert.match(await feedback.textContent(), /File size: 1,000 B/);
+
   config = null;
   await page.goto('/msg?lang=en');
   await message.fill('Config unavailable');

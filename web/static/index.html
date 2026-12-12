@@ -31,10 +31,29 @@
           <rect x="4" y="13" width="24" height="16" rx="4"/>
           <path d="m5 15 11 8 11-8"/>
         </svg>
-        sup3rS3cretMes5age
+        <span>sup3rS3cretMes5age</span>
       </div>
-      <div class="language-selector">
-        <select id="language-select" aria-label="Select language"></select>
+      <div class="preferences">
+        <div class="picker">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"/>
+            <path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/>
+          </svg>
+          <label class="visually-hidden" for="theme-select" data-i18n="theme">Theme</label>
+          <select id="theme-select">
+            <option value="system" data-i18n="theme_system">System</option>
+            <option value="light" data-i18n="theme_light">Light</option>
+            <option value="dark" data-i18n="theme_dark">Dark</option>
+          </select>
+        </div>
+        <div class="picker language-selector">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"/>
+            <ellipse cx="12" cy="12" rx="4" ry="9"/>
+            <path d="M3 12h18"/>
+          </svg>
+          <select id="language-select" aria-label="Select language"></select>
+        </div>
       </div>
     </header>
     <main class="send">
@@ -48,7 +67,10 @@
               <textarea id="textarea1" name="msg" data-i18n="paste_message" placeholder="Paste your message here" required></textarea>
             </div>
             <div class="composer-attachment">
-              <div data-i18n="upload_file">Attachment (optional)</div>
+              <div class="attachment-heading">
+                <span data-i18n="upload_file">Attachment (optional)</span>
+                <p id="file-size" role="status" hidden></p>
+              </div>
               <div class="custom-file-input">
                 <input id="file-input" type="file" name="file" aria-describedby="file-size create-error" class="hidden-file-input">
                 <label for="file-input" class="file-label">
@@ -61,16 +83,17 @@
                 </label>
                 <button id="file-remove" type="button" data-i18n="remove_file" hidden>Remove file</button>
               </div>
-              <p id="file-size" role="status" hidden></p>
             </div>
             <div class="composer-actions">
               <div class="ttl">
                 <label for="ttl" data-i18n="time_to_expire">Expires in</label>
-                <select name="ttl" id="ttl">
-                  <option value="24h" data-i18n="24h">24h</option>
-                  <option value="48h" selected data-i18n="48h">48h</option>
-                  <option value="168h" data-i18n="week">week</option>
-                </select>
+                <div class="picker">
+                  <select name="ttl" id="ttl">
+                    <option value="24h" data-i18n="24h">24h</option>
+                    <option value="48h" selected data-i18n="48h">48h</option>
+                    <option value="168h" data-i18n="week">week</option>
+                  </select>
+                </div>
               </div>
               <button class="encrypt" type="submit" name="action" data-i18n="submit_button">Create secure link</button>
             </div>
@@ -102,17 +125,9 @@
       </div>
     </main>
     <footer>
-      <div class="footer">
-        <label for="theme-select" data-i18n="theme">Theme</label>
-        <select id="theme-select">
-          <option value="system" data-i18n="theme_system">System</option>
-          <option value="light" data-i18n="theme_light">Light</option>
-          <option value="dark" data-i18n="theme_dark">Dark</option>
-        </select>
-        <a href="https://github.com/algolia/sup3rS3cretMes5age" target="_blank" rel="noopener noreferrer">
-          <img src="/static/icons/github.png" alt=""> GitHub
-        </a>
-      </div>
+      <a href="https://github.com/algolia/sup3rS3cretMes5age" target="_blank" rel="noopener noreferrer">
+        <img src="/static/icons/github.png" alt=""> GitHub
+      </a>
     </footer>
     <script type="module" src="/static/index.js"></script>
   </body>
