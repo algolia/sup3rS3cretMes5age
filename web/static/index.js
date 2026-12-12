@@ -18,8 +18,6 @@ document.addEventListener('DOMContentLoaded', function() {
   // Initialize clipboard functionality
   new ClipboardJS('.btn');
 
-  // Initialize language manager; dynamic strings wait on it through
-  // whenLanguageReady(), which also covers in-flight language switches
   setupLanguage();
 
   const form = $("#secretform");
@@ -28,7 +26,9 @@ document.addEventListener('DOMContentLoaded', function() {
   const noFileLabel = fileNameSpan.textContent;
   const fileSize = $('#file-size');
   const createError = $('#create-error');
-  const submitButton = $('.encrypt');
+  const fields = $('.composer-fields');
+  const removeFile = $('#file-remove');
+  const createStatus = $('#create-status');
   let maxFileBytes = 0;
   let submissionError = '';
   let creationRequest;
@@ -70,6 +70,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const selectedFile = fileInput.files[0];
     fileNameSpan.textContent = selectedFile?.name ?? translate('no_file_chosen', noFileLabel);
     fileNameSpan.classList.toggle('has-file', Boolean(selectedFile));
+    removeFile.hidden = !selectedFile;
     submissionError = '';
     updateUploadFeedback();
   }
@@ -89,16 +90,26 @@ document.addEventListener('DOMContentLoaded', function() {
     );
   }
 
+  function setSubmitting(submitting) {
+    fields.disabled = submitting;
+    createStatus.hidden = !submitting;
+  }
+
   function clearComposer() {
     creationRequest?.abort();
     creationRequest = undefined;
-    submitButton.disabled = false;
+    setSubmitting(false);
     resetDraft();
     $('#url').value = '';
     setLinkReady(false);
   }
 
   fileInput.addEventListener('change', updateFileSelection);
+  removeFile.addEventListener('click', () => {
+    fileInput.value = '';
+    updateFileSelection();
+    fileInput.focus();
+  });
   window.addEventListener('pagehide', clearComposer);
   window.addEventListener('pageshow', event => {
     if (event.persisted) {
@@ -126,7 +137,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   form.addEventListener('submit', async function(e) {
     e.preventDefault();
-    if (submitButton.disabled) {
+    if (creationRequest) {
       return;
     }
 
@@ -137,12 +148,13 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
 
-    submitButton.disabled = true;
+    const body = new FormData(form);
+    setSubmitting(true);
     const request = new window.AbortController();
     creationRequest = request;
     try {
       const response = await fetch('/secret', {
-        method: 'POST', body: new FormData(form), signal: request.signal
+        method: 'POST', body, signal: request.signal
       });
       if (request.signal.aborted) {
         return;
@@ -171,7 +183,7 @@ document.addEventListener('DOMContentLoaded', function() {
     } finally {
       if (creationRequest === request) {
         creationRequest = undefined;
-        submitButton.disabled = false;
+        setSubmitting(false);
       }
     }
   });
