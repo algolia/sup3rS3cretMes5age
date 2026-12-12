@@ -30,8 +30,8 @@
         <h1 data-i18n="secret_message">Secret Message</h1>
         <p class="subtitle" data-i18n="get_secret_message">Get your secret one-time read only message</p>
         <div class="slidecontainer">
-          <h2 data-i18n="drag_slider">Drag the slider to display the Secret Message</h2>
-          <input type="range" min="0" max="100" value="0" step="5" class="slider" id="myRange">
+          <h2 id="reveal-label" data-i18n="drag_slider">Drag the slider to display the Secret Message</h2>
+          <input type="range" min="0" max="100" value="0" step="5" class="slider" id="myRange" aria-labelledby="reveal-label">
         </div>
         <div class="input-field hidden">
           <textarea id="textarea1" name="msg" class="materialize-textarea" data-i18n="message_placeholder" placeholder="Message should appear here" autocomplete="off" readonly></textarea>
