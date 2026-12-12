@@ -158,8 +158,9 @@ export async function loadTranslations(language, requestId = null) {
     window.translations = translations;
 
     // Apply translations to current page
-    applyTranslations();
     renderedLanguage = language;
+    setDocumentLanguage(language);
+    applyTranslations();
 
     return language;
   } catch (error) {
@@ -260,6 +261,7 @@ export function applyTranslations() {
     // English defaults instead of a mix of languages or raw key names.
     setElementContent(element, lookupTranslation(key) ?? originalContent.get(element));
   });
+  document.dispatchEvent(new window.Event('translations-applied'));
 }
 
 // Switch language and reload translations

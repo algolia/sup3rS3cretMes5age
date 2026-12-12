@@ -6,7 +6,7 @@
  * All event handlers are CSP-compliant.
  */
 
-import { $, $$, setupLanguage, translate, whenLanguageReady } from './utils.js';
+import { $, $$, setupLanguage, translate } from './utils.js';
 
 // CSS manipulation helper
 function setStyles(element, styles) {
@@ -22,45 +22,91 @@ document.addEventListener('DOMContentLoaded', function() {
   // whenLanguageReady(), which also covers in-flight language switches
   setupLanguage();
 
-  // Custom file input handler
-  const fileInput = document.getElementById('file-input');
+  const form = $("#secretform");
+  const fileInput = $("#file-input");
   const fileNameSpan = $('.file-name');
-  // Capture the label shipped in the HTML so clearing a file selection can
-  // restore it even before translations have loaded (or if they failed to).
-  const noFileLabel = fileNameSpan ? fileNameSpan.textContent : null;
-  if (fileInput && fileNameSpan) {
-    fileInput.addEventListener('change', function() {
-      if (this.files && this.files.length > 0) {
-        fileNameSpan.textContent = this.files[0].name;
-        fileNameSpan.classList.add('has-file');
-      } else {
-        fileNameSpan.classList.remove('has-file');
-        // Prefer the active translation; fall back to the original HTML
-        // label rather than a hardcoded string or the raw i18n key.
-        fileNameSpan.textContent = translate('no_file_chosen', noFileLabel);
-      }
-    });
+  const noFileLabel = fileNameSpan.textContent;
+  const fileSize = $('#file-size');
+  const createError = $('#create-error');
+  const submitButton = $('.encrypt');
+  let maxFileBytes = 0;
+  let submissionError = '';
+
+  function attachmentExceedsLimit() {
+    return maxFileBytes > 0 && fileInput.files[0]?.size > maxFileBytes;
   }
 
-  const form = $("#secretform");
+  function updateUploadFeedback() {
+    const selectedFile = fileInput.files[0];
+    const oversized = attachmentExceedsLimit();
+    const formatBytes = new window.Intl.NumberFormat(document.documentElement.lang, {
+      style: 'unit',
+      unit: 'byte',
+      unitDisplay: 'short'
+    });
 
-  form.addEventListener('submit', function(e) {
-    e.preventDefault();
+    fileSize.hidden = !selectedFile && !maxFileBytes;
+    const size = selectedFile
+      ? translate('attachment_size', 'File size: {size}').replace('{size}', formatBytes.format(selectedFile.size))
+      : '';
+    const limit = maxFileBytes
+      ? translate('attachment_limit', 'Maximum file size: {size}').replace('{size}', formatBytes.format(maxFileBytes))
+      : '';
+    fileSize.textContent = [size, limit].filter(Boolean).join(' · ');
 
-    const formData = new FormData(form);
+    let error = submissionError;
+    if (oversized || submissionError === 'attachment_too_large') {
+      error = translate('attachment_too_large', 'The file is too large. Choose a smaller file and try again.');
+    } else if (submissionError === 'error_creating') {
+      error = translate('error_creating', 'An error occurred while creating the secret message.');
+    }
+    createError.hidden = !error;
+    createError.textContent = error;
+    fileInput.setAttribute('aria-invalid', String(oversized || submissionError === 'attachment_too_large'));
+  }
 
-    // Make AJAX request using fetch
-    fetch('/secret', {
-      method: 'POST',
-      body: formData
-    })
-    .then(response => {
-      if (!response.ok) {
-        throw new Error(`Request failed with status ${response.status}: ${response.statusText}`);
+  fileInput.addEventListener('change', function() {
+    const selectedFile = fileInput.files[0];
+    fileNameSpan.textContent = selectedFile?.name ?? translate('no_file_chosen', noFileLabel);
+    fileNameSpan.classList.toggle('has-file', Boolean(selectedFile));
+    submissionError = '';
+    updateUploadFeedback();
+  });
+  document.addEventListener('translations-applied', updateUploadFeedback);
+
+  fetch('/config')
+    .then(response => response.ok ? response.json() : null)
+    .then(config => {
+      if (Number.isSafeInteger(config?.maxFileBytes) && config.maxFileBytes > 0) {
+        maxFileBytes = config.maxFileBytes;
+        updateUploadFeedback();
       }
-      return response.json();
     })
-    .then(data => {
+    .catch(() => { /* The server still validates uploads if config is unavailable. */ });
+
+  form.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    if (submitButton.disabled) {
+      return;
+    }
+
+    submissionError = '';
+    updateUploadFeedback();
+    if (attachmentExceedsLimit()) {
+      fileInput.focus();
+      return;
+    }
+
+    submitButton.disabled = true;
+    try {
+      const response = await fetch('/secret', { method: 'POST', body: new FormData(form) });
+      if (!response.ok) {
+        submissionError = response.status === 413 ? 'attachment_too_large' : 'error_creating';
+        updateUploadFeedback();
+        return;
+      }
+      const data = await response.json();
+
       // Show success state
       setStyles($(".success-encrypted"), {
         opacity: '1',
@@ -100,17 +146,12 @@ document.addEventListener('DOMContentLoaded', function() {
       );
 
       showURL(data.token, data.filetoken, data.filename);
-    })
-    .catch(error => {
-      console.error(`An error occurred: ${error}`);
-      // A fast failure can land before the locale load resolves, and a
-      // switch still in flight would render the previous language; wait for
-      // the latest load so the alert uses the selected language when one
-      // exists.
-      whenLanguageReady().then(() =>
-        window.alert(translate('error_creating', 'An error occurred while creating the secret message.'))
-      );
-    });
+    } catch {
+      submissionError = 'error_creating';
+      updateUploadFeedback();
+    } finally {
+      submitButton.disabled = false;
+    }
   });
 });
 
