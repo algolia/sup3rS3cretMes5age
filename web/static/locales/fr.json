@@ -37,6 +37,10 @@
   "meta_title": "Message Sécurisé Auto-Détruisant",
   "invalid_token": "Jeton invalide ou manquant",
   "message_already_deleted": "Le message a déjà été supprimé :(",
+  "message_unavailable": "Ce message est indisponible. Demandez un nouveau lien à la personne qui l’a envoyé.",
+  "reveal_network_error": "Impossible de charger le message. Vérifiez votre connexion.",
+  "reveal_rate_limited": "Trop de demandes. Patientez un instant avant d’ouvrir un autre lien.",
+  "attachment_unavailable": "Impossible de télécharger la pièce jointe.",
   "error_creating": "Une erreur s'est produite lors de la création du message secret.",
   "message_placeholder": "Le message devrait apparaître ici",
   "select_language": "Sélectionner la langue"

@@ -53,5 +53,7 @@ module.exports = async ({ page, baseURL, mobile }) => {
     const replay = page.waitForResponse(r => r.status() === 404 && new URL(r.url()).pathname.startsWith('/secret'));
     await reveal();
     await replay;
+    await page.locator('#message-unavailable').waitFor();
+    await page.locator('.clipboard').waitFor({ state: 'hidden' });
   }
 };

@@ -37,6 +37,10 @@
   "meta_title": "Samozniszczająca się bezpieczna wiadomość",
   "invalid_token": "Nieprawidłowy lub brakujący token",
   "message_already_deleted": "Wiadomość została już usunięta :(",
+  "message_unavailable": "Ta wiadomość jest niedostępna. Poproś nadawcę o nowy link.",
+  "reveal_network_error": "Nie udało się wczytać wiadomości. Sprawdź połączenie z internetem.",
+  "reveal_rate_limited": "Za dużo żądań. Odczekaj chwilę przed otwarciem kolejnego linku.",
+  "attachment_unavailable": "Nie udało się pobrać załącznika.",
   "error_creating": "Wystąpił błąd podczas tworzenia tajnej wiadomości.",
   "message_placeholder": "Tutaj pojawi się wiadomość",
   "select_language": "Wybierz język"

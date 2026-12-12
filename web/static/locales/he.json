@@ -37,6 +37,10 @@
   "meta_title": "הודעה מאובטחת שנמחקת מעצמה",
   "invalid_token": "אסימון לא תקין או חסר",
   "message_already_deleted": "ההודעה כבר נמחקה :(",
+  "message_unavailable": "ההודעה אינה זמינה. אפשר לבקש קישור חדש ממי ששלח אותה.",
+  "reveal_network_error": "לא ניתן לטעון את ההודעה. כדאי לבדוק את החיבור לאינטרנט.",
+  "reveal_rate_limited": "יותר מדי בקשות. כדאי להמתין רגע לפני פתיחת קישור נוסף.",
+  "attachment_unavailable": "לא ניתן להוריד את הקובץ המצורף.",
   "error_creating": "אירעה שגיאה ביצירת ההודעה הסודית.",
   "message_placeholder": "ההודעה תופיע כאן",
   "select_language": "בחירת שפה"

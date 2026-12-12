@@ -37,6 +37,10 @@
   "meta_title": "Self-Destructing Secure Message",
   "invalid_token": "Invalid or missing token",
   "message_already_deleted": "Message was already deleted :(",
+  "message_unavailable": "This message is unavailable. Ask the sender for a new link.",
+  "reveal_network_error": "The message could not be loaded. Check your connection.",
+  "reveal_rate_limited": "Too many requests. Wait a moment before opening another link.",
+  "attachment_unavailable": "The attachment could not be downloaded.",
   "error_creating": "An error occurred while creating the secret message.",
   "message_placeholder": "Message should appear here",
   "select_language": "Select language"

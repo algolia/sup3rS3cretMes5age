@@ -37,6 +37,10 @@
   "meta_title": "Selbstzerstörende sichere Nachricht",
   "invalid_token": "Ungültiger oder fehlender Token",
   "message_already_deleted": "Nachricht wurde bereits gelöscht :(",
+  "message_unavailable": "Diese Nachricht ist nicht verfügbar. Bitte den Absender um einen neuen Link.",
+  "reveal_network_error": "Die Nachricht konnte nicht geladen werden. Prüfe deine Internetverbindung.",
+  "reveal_rate_limited": "Zu viele Anfragen. Warte kurz, bevor du einen weiteren Link öffnest.",
+  "attachment_unavailable": "Der Anhang konnte nicht heruntergeladen werden.",
   "error_creating": "Beim Erstellen der geheimen Nachricht ist ein Fehler aufgetreten.",
   "message_placeholder": "Hier sollte die Nachricht erscheinen",
   "select_language": "Sprache auswählen"
