@@ -14,6 +14,7 @@
   "get_secret_message": "Obtener su mensaje secreto de uso único y de solo lectura",
   "drag_slider": "Arrastre el control deslizante para mostrar el mensaje secreto",
   "copy_button": "Copiar al portapapeles",
+  "clear_message": "Borrar mensaje",
   "new_message_button": "Enviar un mensaje secreto",
   "24h": "24h",
   "48h": "48h",

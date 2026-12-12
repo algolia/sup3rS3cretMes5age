@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const submitButton = $('.encrypt');
   let maxFileBytes = 0;
   let submissionError = '';
+  let creationRequest;
 
   function attachmentExceedsLimit() {
     return maxFileBytes > 0 && fileInput.files[0]?.size > maxFileBytes;
@@ -65,12 +66,44 @@ document.addEventListener('DOMContentLoaded', function() {
     fileInput.setAttribute('aria-invalid', String(oversized || submissionError === 'attachment_too_large'));
   }
 
-  fileInput.addEventListener('change', function() {
+  function updateFileSelection() {
     const selectedFile = fileInput.files[0];
     fileNameSpan.textContent = selectedFile?.name ?? translate('no_file_chosen', noFileLabel);
     fileNameSpan.classList.toggle('has-file', Boolean(selectedFile));
     submissionError = '';
     updateUploadFeedback();
+  }
+
+  function resetDraft() {
+    form.reset();
+    updateFileSelection();
+  }
+
+  function setLinkReady(ready) {
+    const visible = { opacity: '1', pointerEvents: 'auto', visibility: 'visible' };
+    const hidden = { opacity: '0', pointerEvents: 'none', visibility: 'hidden' };
+    const reset = { opacity: '', pointerEvents: '', visibility: '' };
+    setStyles($('.success-encrypted'), ready ? visible : reset);
+    $$('.container > h1, .container > p.subtitle, #secretform').forEach(element =>
+      setStyles(element, ready ? hidden : reset)
+    );
+  }
+
+  function clearComposer() {
+    creationRequest?.abort();
+    creationRequest = undefined;
+    submitButton.disabled = false;
+    resetDraft();
+    $('#url').value = '';
+    setLinkReady(false);
+  }
+
+  fileInput.addEventListener('change', updateFileSelection);
+  window.addEventListener('pagehide', clearComposer);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+      clearComposer();
+    }
   });
   document.addEventListener('translations-applied', updateUploadFeedback);
 
@@ -98,8 +131,15 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     submitButton.disabled = true;
+    const request = new window.AbortController();
+    creationRequest = request;
     try {
-      const response = await fetch('/secret', { method: 'POST', body: new FormData(form) });
+      const response = await fetch('/secret', {
+        method: 'POST', body: new FormData(form), signal: request.signal
+      });
+      if (request.signal.aborted) {
+        return;
+      }
       if (!response.ok) {
         submissionError = response.status === 413 ? 'attachment_too_large' : 'error_creating';
         updateUploadFeedback();
@@ -107,50 +147,22 @@ document.addEventListener('DOMContentLoaded', function() {
       }
       const data = await response.json();
 
-      // Show success state
-      setStyles($(".success-encrypted"), {
-        opacity: '1',
-        pointerEvents: 'auto',
-        visibility: 'visible'
-      });
-
-      // Hide form elements
-      setStyles($(".encrypt"), {
-        opacity: '0',
-        pointerEvents: 'none',
-        visibility: 'hidden'
-      });
-
-      setStyles($(".ttl"), {
-        opacity: '0',
-        pointerEvents: 'none',
-        visibility: 'hidden'
-      });
-
-      setStyles($(".input-field"), {
-        opacity: '0',
-        visibility: 'hidden',
-        pointerEvents: 'none'
-      });
-
-      // Hide the form heading: the success overlay carries its own title
-      // and is absolutely positioned at the top of the container, where it
-      // would otherwise render on top of the form's heading. Direct-children
-      // selectors keep the success section's own elements visible.
-      $$('.container > h1, .container > p.subtitle').forEach(element =>
-        setStyles(element, {
-          opacity: '0',
-          pointerEvents: 'none',
-          visibility: 'hidden'
-        })
-      );
-
+      if (request.signal.aborted) {
+        return;
+      }
+      resetDraft();
       showURL(data.token, data.filetoken, data.filename);
+      setLinkReady(true);
     } catch {
-      submissionError = 'error_creating';
-      updateUploadFeedback();
+      if (!request.signal.aborted) {
+        submissionError = 'error_creating';
+        updateUploadFeedback();
+      }
     } finally {
-      submitButton.disabled = false;
+      if (creationRequest === request) {
+        creationRequest = undefined;
+        submitButton.disabled = false;
+      }
     }
   });
 });
