@@ -1,0 +1,4 @@
+.recipient-status {
+  color: var(--danger, #fecaca);
+  overflow-wrap: anywhere;
+}
