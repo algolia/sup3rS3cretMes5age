@@ -44,7 +44,7 @@ module.exports = async ({ page }) => {
 
   const open = async () => {
     await page.goto('/getmsg?token=disposable&lang=en');
-    await page.locator('#myRange').press('End');
+    await page.locator('#reveal-message').press('Enter');
     await message.waitFor();
     assert.equal(await message.inputValue(), fixture);
   };

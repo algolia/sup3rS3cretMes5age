@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { execFileSync } = require('node:child_process');
 
-module.exports = async ({ page, baseURL }) => {
+module.exports = async ({ page, baseURL, mobile }) => {
   const text = 'One-time sample ✓';
   const bytes = Buffer.from([0, 1, 2, 255]);
   let reads = 0;
@@ -10,6 +10,15 @@ module.exports = async ({ page, baseURL }) => {
     const path = new URL(request.url()).pathname;
     if ((path === '/secret' && request.method() === 'GET') || path === '/secret/redeem') reads++;
   });
+  const reveal = async () => {
+    const button = page.getByRole('button', { name: 'Reveal message' });
+    assert.equal(await button.getAttribute('aria-describedby'), 'reveal-warning');
+    if (mobile) await button.tap();
+    else {
+      await button.focus();
+      await page.keyboard.press('Enter');
+    }
+  };
   for (const mode of ['text', 'file', 'cli']) {
     let link;
     if (mode === 'cli') {
@@ -31,7 +40,7 @@ module.exports = async ({ page, baseURL }) => {
     await page.goto(link, { waitUntil: 'networkidle' });
     assert.equal(reads, initial);
     const download = mode === 'file' && page.waitForEvent('download');
-    await page.locator('#myRange').press('End');
+    await reveal();
     await page.locator('#textarea1').waitFor();
     assert.equal(await page.locator('#textarea1').inputValue(), text);
     if (download) {
@@ -42,7 +51,7 @@ module.exports = async ({ page, baseURL }) => {
     assert.equal(reads - initial, mode === 'file' ? 2 : 1);
     await page.goto(link, { waitUntil: 'networkidle' });
     const replay = page.waitForResponse(r => r.status() === 404 && new URL(r.url()).pathname.startsWith('/secret'));
-    await page.locator('#myRange').press('End');
+    await reveal();
     await replay;
   }
 };
