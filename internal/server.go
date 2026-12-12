@@ -328,6 +328,20 @@ func containsIP(networks []*net.IPNet, ip net.IP) bool {
 // security headers (CSP, XSS protection, HSTS), body size limits (50MB), and panic recovery.
 // Middleware is applied in order: pre-routing (HTTPS redirect), then request-level middleware.
 func setupMiddlewares(e *echo.Echo, cnf conf) {
+	// Apply privacy headers before redirects and other middleware can respond.
+	e.Pre(func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(ctx echo.Context) error {
+			headers := ctx.Response().Header()
+			switch ctx.Request().URL.Path {
+			case "/secret":
+				headers.Set(echo.HeaderCacheControl, "no-store")
+			case "/", "/msg", "/getmsg":
+				headers.Set("Referrer-Policy", "no-referrer")
+			}
+			return next(ctx)
+		}
+	})
+
 	// Echo only believes X-Forwarded-Proto (used by the HTTPS redirect and
 	// HSTS) from loopback, link-local and private-network peers, which covers
 	// in-cluster ingress controllers. A proxy connecting from a public
