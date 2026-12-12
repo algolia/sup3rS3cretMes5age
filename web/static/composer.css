@@ -1,0 +1,96 @@
+.composer-fields {
+  display: grid;
+  gap: 1.25rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-align: start;
+}
+
+.composer-fields label {
+  display: block;
+}
+
+.composer-fields textarea {
+  display: block;
+  margin-block-start: .5rem;
+}
+
+.composer-fields .custom-file-input,
+.composer-fields .file-label,
+.composer-actions,
+.composer-actions .ttl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.composer-fields .custom-file-input {
+  margin-block: .5rem;
+}
+
+.composer-fields .file-label {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.composer-fields .file-name {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  color: var(--muted, white);
+}
+
+#file-remove {
+  flex: none;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink, white);
+  border: 1px solid var(--border, currentColor);
+  background: var(--subtle, transparent);
+}
+
+#file-remove[hidden] {
+  display: none;
+}
+
+.composer-actions {
+  justify-content: space-between;
+}
+
+.composer-actions .encrypt {
+  min-width: min(100%, 13rem);
+  height: auto;
+  min-height: 2.5rem;
+  margin: 0;
+  padding-block: .5rem;
+  line-height: 1.25;
+}
+
+.composer-fields:disabled {
+  opacity: .75;
+}
+
+#file-size,
+#create-status,
+#create-error {
+  margin-block: .5rem 0;
+  text-align: start;
+}
+
+#file-size,
+#create-status {
+  color: var(--muted, white);
+}
+
+#create-error {
+  color: var(--danger, #ffd0d0);
+}
+
+.composer-fields .input-field { margin: 0; }
+.composer-attachment > div:first-child { font-size: .9rem; font-weight: 600; }
+.composer-actions { padding-block-start: 1.25rem; border-block-start: 1px solid var(--line); }
+.composer-actions .encrypt { min-height: 2.75rem; }
+.file-button svg { vertical-align: -.2em; margin-inline-end: .4em; }
