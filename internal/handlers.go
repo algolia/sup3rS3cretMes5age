@@ -43,12 +43,13 @@ type MsgResponse struct {
 // SecretHandlers provides HTTP handler methods for creating and retrieving secret messages.
 type SecretHandlers struct {
 	// store is the backend storage implementation (Vault) for secret messages.
-	store SecretMsgStorer
+	store        SecretMsgStorer
+	maxFileBytes int64
 }
 
 // NewSecretHandlers creates a new SecretHandlers instance with the provided storage backend.
 func NewSecretHandlers(s SecretMsgStorer) *SecretHandlers {
-	return &SecretHandlers{s}
+	return &SecretHandlers{store: s}
 }
 
 // validateMsg checks if the provided message is non-empty and within size limits.
@@ -120,7 +121,7 @@ func validateVaultToken(token string) error {
 
 // CreateMsgHandler handles POST requests to create a new self-destructing secret message.
 // It accepts form data with 'msg' (required), 'ttl' (optional time-to-live), and 'file' (optional file upload).
-// Files are base64 encoded before storage. Maximum file size is 50MB (enforced by middleware).
+// Files are base64 encoded before storage. The HTTP body limit is 50 MiB.
 // Returns a JSON response with token(s) for retrieving the message and/or file.
 func (s SecretHandlers) CreateMsgHandler(ctx echo.Context) error {
 
@@ -139,6 +140,9 @@ func (s SecretHandlers) CreateMsgHandler(ctx echo.Context) error {
 	// Upload file if any
 	file, err := ctx.FormFile("file")
 	if err == nil {
+		if s.maxFileBytes > 0 && file.Size > s.maxFileBytes {
+			return echo.NewHTTPError(http.StatusRequestEntityTooLarge, "file too large")
+		}
 		if err := validateFileUpload(file); err != nil {
 			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 		}
