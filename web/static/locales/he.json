@@ -16,6 +16,8 @@
   "copy_to_clipboard": "העתקה ללוח",
   "get_secret_message": "קבלו את ההודעה הסודית שלכם לקריאה חד-פעמית בלבד",
   "drag_slider": "גררו את המחוון כדי להציג את ההודעה הסודית",
+  "reveal_message": "חשיפת ההודעה",
+  "reveal_once_warning": "אפשר לקרוא את ההודעה הזו פעם אחת בלבד.",
   "copy_button": "העתקה ללוח",
   "clear_message": "ניקוי ההודעה",
   "new_message_button": "שליחת הודעה סודית",

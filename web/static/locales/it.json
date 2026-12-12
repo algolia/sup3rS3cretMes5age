@@ -16,6 +16,8 @@
   "copy_to_clipboard": "Copia negli appunti",
   "get_secret_message": "Ottieni il tuo messaggio segreto monouso di sola lettura",
   "drag_slider": "Trascina lo slider per visualizzare il messaggio segreto",
+  "reveal_message": "Mostra il messaggio",
+  "reveal_once_warning": "Puoi leggere questo messaggio una sola volta.",
   "copy_button": "Copia negli appunti",
   "clear_message": "Cancella messaggio",
   "new_message_button": "Invia un messaggio segreto",

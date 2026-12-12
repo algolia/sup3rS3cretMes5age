@@ -16,6 +16,8 @@
   "copy_to_clipboard": "In die Zwischenablage kopieren",
   "get_secret_message": "Holen Sie sich Ihre geheime Einmal-Nachricht, nur lesbar",
   "drag_slider": "Ziehen Sie den Schieberegler, um die Geheimnachricht anzuzeigen",
+  "reveal_message": "Nachricht anzeigen",
+  "reveal_once_warning": "Du kannst diese Nachricht nur einmal lesen.",
   "copy_button": "In die Zwischenablage kopieren",
   "clear_message": "Nachricht leeren",
   "new_message_button": "Eine geheime Nachricht senden",

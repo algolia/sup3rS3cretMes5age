@@ -16,6 +16,8 @@
   "copy_to_clipboard": "Copy to Clipboard",
   "get_secret_message": "Get your secret one-time read only message",
   "drag_slider": "Drag the slider to display the Secret Message",
+  "reveal_message": "Reveal message",
+  "reveal_once_warning": "You can read this message only once.",
   "copy_button": "Copy to clipboard",
   "clear_message": "Clear message",
   "new_message_button": "Send a secret message",

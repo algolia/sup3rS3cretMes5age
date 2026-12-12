@@ -16,6 +16,8 @@
   "copy_to_clipboard": "Copiar al portapapeles",
   "get_secret_message": "Obtener su mensaje secreto de uso único y de solo lectura",
   "drag_slider": "Arrastre el control deslizante para mostrar el mensaje secreto",
+  "reveal_message": "Revelar mensaje",
+  "reveal_once_warning": "Solo puedes leer este mensaje una vez.",
   "copy_button": "Copiar al portapapeles",
   "clear_message": "Borrar mensaje",
   "new_message_button": "Enviar un mensaje secreto",
