@@ -94,3 +94,47 @@
 .composer-actions { padding-block-start: 1.25rem; border-block-start: 1px solid var(--line); }
 .composer-actions .encrypt { min-height: 2.75rem; }
 .file-button svg { vertical-align: -.2em; margin-inline-end: .4em; }
+
+
+.success-encrypted label {
+  display: block;
+  margin-block-end: .5rem;
+}
+
+#url {
+  inline-size: 100%;
+  padding: .65rem;
+  border: 1px solid var(--border, currentColor);
+  border-radius: .4rem;
+  color: var(--ink, #12121f);
+  background: var(--surface, white);
+  font: inherit;
+}
+
+.link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-block: 1rem;
+}
+
+.link-actions button {
+  min-width: 0;
+  margin: 0;
+}
+
+#create-another {
+  border: 1px solid var(--border, currentColor);
+  color: var(--ink, white);
+  background: var(--subtle, transparent);
+}
+
+#copy-complete {
+  color: var(--success, #b0f8d7);
+}
+
+.copy-buffer {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: -10000px;
+}

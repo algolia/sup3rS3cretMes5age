@@ -8,16 +8,7 @@
 
 import { $, $$, setupLanguage, translate } from './utils.js';
 
-// CSS manipulation helper
-function setStyles(element, styles) {
-  Object.assign(element.style, styles);
-}
-
-// Form submission handler
 document.addEventListener('DOMContentLoaded', function() {
-  // Initialize clipboard functionality
-  new ClipboardJS('.btn');
-
   setupLanguage();
 
   const form = $("#secretform");
@@ -29,9 +20,17 @@ document.addEventListener('DOMContentLoaded', function() {
   const fields = $('.composer-fields');
   const removeFile = $('#file-remove');
   const createStatus = $('#create-status');
+  const composerHeading = $$('.container > h1, .container > p.subtitle');
+  const ready = $('.success-encrypted');
+  const link = $('#url');
+  const expiry = $('#link-expiry');
+  const copy = $('.clipboard');
+  const copied = $('#copy-complete');
+  const copyHelp = $('#copy-fallback');
   let maxFileBytes = 0;
   let submissionError = '';
   let creationRequest;
+  let expiresAt;
 
   function attachmentExceedsLimit() {
     return maxFileBytes > 0 && fileInput.files[0]?.size > maxFileBytes;
@@ -80,14 +79,26 @@ document.addEventListener('DOMContentLoaded', function() {
     updateFileSelection();
   }
 
-  function setLinkReady(ready) {
-    const visible = { opacity: '1', pointerEvents: 'auto', visibility: 'visible' };
-    const hidden = { opacity: '0', pointerEvents: 'none', visibility: 'hidden' };
-    const reset = { opacity: '', pointerEvents: '', visibility: '' };
-    setStyles($('.success-encrypted'), ready ? visible : reset);
-    $$('.container > h1, .container > p.subtitle, #secretform').forEach(element =>
-      setStyles(element, ready ? hidden : reset)
-    );
+  function renderExpiry() {
+    const time = expiresAt
+      ? new window.Intl.DateTimeFormat(document.documentElement.lang, {
+        dateStyle: 'medium', timeStyle: 'short'
+      }).format(expiresAt)
+      : '';
+    expiry.textContent = time
+      ? translate('expires_at', 'Expires {time}').replace('{time}', time)
+      : '';
+    if (expiresAt) {
+      expiry.dateTime = new Date(expiresAt).toISOString();
+    } else {
+      expiry.removeAttribute('datetime');
+    }
+  }
+
+  function setLinkReady(isReady) {
+    ready.hidden = !isReady;
+    form.hidden = isReady;
+    composerHeading.forEach(element => { element.hidden = isReady; });
   }
 
   function setSubmitting(submitting) {
@@ -100,10 +111,34 @@ document.addEventListener('DOMContentLoaded', function() {
     creationRequest = undefined;
     setSubmitting(false);
     resetDraft();
-    $('#url').value = '';
+    link.type = 'password';
+    link.value = '';
+    expiresAt = undefined;
+    renderExpiry();
+    copied.hidden = true;
+    copyHelp.hidden = true;
     setLinkReady(false);
   }
 
+  copy.addEventListener('click', () => {
+    if (!link.value) {
+      return;
+    }
+    copied.hidden = !tryCopyLink(link.value);
+    copyHelp.hidden = !copied.hidden;
+    if (copied.hidden) {
+      link.type = 'text';
+      link.focus();
+      link.select();
+    } else {
+      link.type = 'password';
+      copy.focus();
+    }
+  });
+  $('#create-another').addEventListener('click', () => {
+    clearComposer();
+    $('#textarea1').focus();
+  });
   fileInput.addEventListener('change', updateFileSelection);
   removeFile.addEventListener('click', () => {
     fileInput.value = '';
@@ -116,7 +151,10 @@ document.addEventListener('DOMContentLoaded', function() {
       clearComposer();
     }
   });
-  document.addEventListener('translations-applied', updateUploadFeedback);
+  document.addEventListener('translations-applied', () => {
+    updateUploadFeedback();
+    renderExpiry();
+  });
 
   const configController = new window.AbortController();
   const configTimeout = window.setTimeout(() => configController.abort(), 3000);
@@ -149,6 +187,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const body = new FormData(form);
+    const expiryTime = Date.now() + Number.parseInt(body.get('ttl'), 10) * 3_600_000;
     setSubmitting(true);
     const request = new window.AbortController();
     creationRequest = request;
@@ -172,8 +211,11 @@ document.addEventListener('DOMContentLoaded', function() {
       resetDraft();
       const fragment = await useFragmentLinks;
       if (!request.signal.aborted) {
-        showURL(data.token, data.filetoken, data.filename, fragment);
+        link.value = shareURL(data.token, data.filetoken, data.filename, fragment);
+        expiresAt = expiryTime;
+        renderExpiry();
         setLinkReady(true);
+        $('#link-ready').focus();
       }
     } catch {
       if (!request.signal.aborted) {
@@ -189,11 +231,28 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 });
 
-function showURL(token, filetoken, filename, fragment) {
+function shareURL(token, filetoken, filename, fragment) {
   const delimiter = fragment ? '#' : '?';
   const tokenParam = 'token=' + encodeURIComponent(token);
   const fileParams = filetoken
     ? '&filetoken=' + encodeURIComponent(filetoken) + '&filename=' + encodeURIComponent(filename)
     : '';
-  $('#url').value = `${window.location.origin}/getmsg${delimiter}${tokenParam}${fileParams}`;
+  return `${window.location.origin}/getmsg${delimiter}${tokenParam}${fileParams}`;
+}
+
+function tryCopyLink(value) {
+  const buffer = document.createElement('textarea');
+  buffer.className = 'copy-buffer';
+  buffer.readOnly = true;
+  buffer.value = value;
+  document.body.append(buffer);
+  buffer.focus({ preventScroll: true });
+  buffer.select();
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    buffer.remove();
+  }
 }

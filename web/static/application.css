@@ -130,12 +130,6 @@ button:disabled { cursor: wait; }
 .file-name, #file-size { color: var(--muted); font-size: .875rem; font-weight: 400; }
 #create-error { color: var(--danger); }
 .custom-file-input, .button_wrapper, .button, .input-field { margin-block: 1rem; }
-.slider { width: 100%; accent-color: var(--primary); }
-.success-encrypted {
-  position: absolute;
-  inset: 2rem;
-  visibility: hidden;
-}
 footer a {
   width: fit-content;
   margin: 0 auto 1.25rem;
@@ -153,3 +147,4 @@ footer a:hover { text-decoration: underline; }
   .language-selector select { width: 6.75rem; padding-inline: .4rem; }
   button { width: 100%; }
 }
+.slider { width: 100%; accent-color: var(--primary); }
