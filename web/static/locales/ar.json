@@ -37,6 +37,10 @@
   "meta_title": "رسالة آمنة ذاتية الحذف",
   "invalid_token": "الرمز غير صالح أو مفقود",
   "message_already_deleted": "تم حذف الرسالة مسبقًا :(",
+  "message_unavailable": "هذه الرسالة غير متاحة. اطلب من المرسل رابطًا جديدًا.",
+  "reveal_network_error": "تعذّر تحميل الرسالة. تحقّق من اتصالك.",
+  "reveal_rate_limited": "طلبات كثيرة جدًا. انتظر قليلًا قبل فتح رابط آخر.",
+  "attachment_unavailable": "تعذّر تنزيل المرفق.",
   "error_creating": "حدث خطأ أثناء إنشاء الرسالة السرية.",
   "message_placeholder": "ستظهر الرسالة هنا",
   "select_language": "اختر اللغة"

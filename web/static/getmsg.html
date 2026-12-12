@@ -13,6 +13,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link href="/static/montserrat.css" rel="stylesheet">
     <link href="/static/application.css" rel="stylesheet">
+    <link href="/static/recipient.css" rel="stylesheet">
     <meta charset="UTF-8">
     <!-- Facebook/Slack Meta Tags-->
     <meta property="og:title" data-i18n="meta_title" content="Self Destructing Secure Message" />
@@ -44,6 +45,12 @@
         </div>
         <div class="input-field hidden">
           <textarea id="textarea1" name="msg" class="materialize-textarea" data-i18n="message_placeholder" placeholder="Message should appear here" autocomplete="off" readonly></textarea>
+        </div>
+        <div class="recipient-status" aria-live="polite">
+          <p id="message-unavailable" class="hidden" tabindex="-1" data-i18n="message_unavailable">This message is unavailable. Ask the sender for a new link.</p>
+          <p id="reveal-network-error" class="hidden" tabindex="-1" data-i18n="reveal_network_error">The message could not be loaded. Check your connection.</p>
+          <p id="reveal-rate-limited" class="hidden" tabindex="-1" data-i18n="reveal_rate_limited">Too many requests. Wait a moment before opening another link.</p>
+          <p id="attachment-unavailable" class="hidden" data-i18n="attachment_unavailable">The attachment could not be downloaded.</p>
         </div>
         <div class="button hidden">
           <button class="btn clipboard" type="submit" data-clipboard-target="#textarea1" data-i18n="copy_button">Copy to clipboard</button>
