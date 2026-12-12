@@ -18,15 +18,47 @@ document.addEventListener('DOMContentLoaded', function() {
     setupLanguage();
 });
 
+const slider = $('#myRange');
+const clearButton = $('#clear-message');
+const newMessageButton = $('.encrypt[name="newMsg"]');
+let revealRequest;
+
+function clearMessage() {
+    revealRequest?.abort();
+    $('#textarea1').value = '';
+    $('.input-field').classList.add('hidden');
+    $('.clipboard').classList.add('hidden');
+    clearButton.classList.add('hidden');
+    $('.slidecontainer').classList.add('hidden');
+    $('.button').classList.remove('hidden');
+    slider.value = 0;
+    slider.disabled = true;
+}
+
+clearButton.addEventListener('click', () => {
+    clearMessage();
+    newMessageButton.focus();
+});
+window.addEventListener('pagehide', () => {
+    if (revealRequest) {
+        clearMessage();
+    }
+});
+window.addEventListener('pageshow', event => {
+    if (event.persisted && revealRequest) {
+        clearMessage();
+    }
+});
+
 // Slider input handler
-document.getElementById("myRange").addEventListener('input', function() {
+slider.addEventListener('input', function() {
     if (this.value === '100') { // slider.value returns string
         showSecret();
     }
 });
 
 // New message button handler
-$('.encrypt[name="newMsg"]').addEventListener('click', async function() {
+newMessageButton.addEventListener('click', async function() {
     // Ensure the language manifest has been loaded so isValidLanguage() is accurate.
     await whenLanguageReady();
 
@@ -63,95 +95,71 @@ function validateSecretUrl(token) {
 
 // Fetch and display the secret message
 async function showSecret() {
-    // Dynamic error strings must render in the active language: a fast
-    // failure (invalid/expired token) can otherwise land before the locale
-    // load resolves and write English into the textarea, and a switch still
-    // in flight would render the previous language. Awaiting a settled
-    // promise resolves immediately, so this is free in the common case.
+    if (revealRequest) {
+        return;
+    }
+    const request = new window.AbortController();
+    revealRequest = request;
     await whenLanguageReady();
+    if (request.signal.aborted) {
+        return;
+    }
 
     const params = (new URL(window.location)).searchParams;
-
-    const urlStr = validateSecretUrl(params.get('token'));
-    if (!urlStr) {
+    const url = validateSecretUrl(params.get('token'));
+    if (!url) {
         return;
     }
 
-    // Replace jQuery AJAX with fetch
-    fetch(urlStr, {
-        method: 'GET'
-    })
-    .then(response => {
+    try {
+        const response = await fetch(url, { signal: request.signal });
         if (!response.ok) {
-            throw new Error('Network response was not ok');
+            throw new Error('Unable to retrieve the message');
         }
-        return response.json();
-    })
-    .then(data => {
-        showMsg(data.msg, params.get('filetoken'), params.get('filename'));
-    })
-    .catch(error => {
-        console.error(`An error occurred: ${error}`);
-        showMsg(translate('message_already_deleted', 'Message was already deleted :('));
-    });
-};
+        const data = await response.json();
+        if (request.signal.aborted) {
+            return;
+        }
+        showMsg(data.msg);
 
-// Display the secret message and handle file download if applicable
-function showMsg(msg, filetoken, filename) {
-    // Hide progress bar if it exists
-    const pbar = $('#pbar');
-    if (pbar) {
-        pbar.style.display = 'none';
+        const filetoken = params.get('filetoken');
+        if (filetoken) {
+            await getSecret(filetoken, params.get('filename'), request.signal);
+        }
+    } catch {
+        if (!request.signal.aborted) {
+            showMsg(translate('message_already_deleted', 'Message was already deleted :('));
+        }
     }
-
-    // Set message text
-    const textarea = $('#textarea1');
-    if (textarea) {
-        textarea.value = msg;
-    }
-
-    if (filetoken) {
-        getSecret(filetoken, filename);
-    }
-
-    // Hide slider
-    const slideContainer = $('.slidecontainer');
-    if (slideContainer) {
-        slideContainer.style.display = 'none';
-    }
-
-    // Show secret text box
-    const inputField = $('.input-field');
-    if (inputField) {
-        inputField.style.display = 'block';
-    }
-
-    // Show copy to clipboard button
-    const buttonDiv = $('.button');
-    if (buttonDiv) {
-        buttonDiv.style.display = 'block';
-    }
-
-    // Reset slider (in case of back button)
-    document.getElementById("myRange").value = 0;
 }
 
-// Fetch the secret file and trigger download
-function getSecret(token, name) {
-    const urlStr = validateSecretUrl(token);
-    if (!urlStr) {
+function showMsg(msg) {
+    $('#textarea1').value = msg;
+    slider.value = 0;
+    $('.slidecontainer').classList.add('hidden');
+    $('.input-field').classList.remove('hidden');
+    $('.button').classList.remove('hidden');
+}
+
+// Fetch the secret file and trigger download.
+async function getSecret(token, name, signal) {
+    const url = validateSecretUrl(token);
+    if (!url) {
         return;
     }
 
-    fetch(urlStr, {
-        method: 'get'
-    }).then(response =>
-        response.json()
-    ).then(json => {
-        saveData(json.msg, name);
-    }).catch(function (err) {
-        console.error(`An error occurred: ${err}`);
-    });
+    try {
+        const response = await fetch(url, { signal });
+        if (!response.ok) {
+            return;
+        }
+        const data = await response.json();
+        if (!signal.aborted) {
+            saveData(data.msg, name);
+        }
+    } catch {
+        // Keep the message visible if an attachment cannot be retrieved.
+    }
 }
 
 var saveData = (function () {
@@ -165,6 +173,8 @@ var saveData = (function () {
         a.download = fileName;
         a.click();
         window.URL.revokeObjectURL(url);
+        a.removeAttribute('href');
+        a.removeAttribute('download');
     };
 }());
 
