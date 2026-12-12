@@ -333,7 +333,7 @@ func setupMiddlewares(e *echo.Echo, cnf conf) {
 		return func(ctx echo.Context) error {
 			headers := ctx.Response().Header()
 			switch ctx.Request().URL.Path {
-			case "/secret":
+			case "/secret", "/secret/redeem":
 				headers.Set(echo.HeaderCacheControl, "no-store")
 			case "/", "/msg", "/getmsg":
 				headers.Set("Referrer-Policy", "no-referrer")
@@ -510,6 +510,7 @@ func setupRoutes(e *echo.Echo, handlers *SecretHandlers, maxFileBytes int64) {
 
 	// API secret endpoints
 	e.GET("/secret", handlers.GetMsgHandler)
+	e.POST("/secret/redeem", handlers.RedeemMsgHandler)
 	createHandlers := *handlers
 	createHandlers.maxFileBytes = maxFileBytes
 	e.POST("/secret", createHandlers.CreateMsgHandler)
