@@ -9,6 +9,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -400,6 +401,11 @@ func htmlHandler(ctx echo.Context, path string, cacheControl func(echo.Context) 
 	h := ctx.Response().Header()
 	h.Set("Content-Language", lang)
 	h.Set("Cache-Control", cacheControl(ctx))
+
+	// Start both fetches when the page response arrives. The browser still
+	// uses the manifest to decide which locale to render.
+	h.Add("Link", "</static/locales-manifest.json>; rel=preload; as=fetch; crossorigin=anonymous")
+	h.Add("Link", "</static/locales/"+url.PathEscape(lang)+".json>; rel=preload; as=fetch; crossorigin=anonymous")
 
 	// Content-Language is derived from Accept-Language, so caches must vary
 	// on it. Vary: Accept-Encoding is handled by the gzip middleware.
