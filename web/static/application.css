@@ -73,7 +73,6 @@ h1 {
   font: bold clamp(1.55rem, 5vw, 1.9rem)/1.25 Montserrat, system-ui, sans-serif;
   letter-spacing: -.035em;
 }
-h2 { font-size: 1rem; }
 .subtitle { margin: .5rem 0 1.75rem; color: var(--muted); }
 label, .input-field > span, .ttl, .file-button {
   font-size: .9rem;
@@ -147,4 +146,3 @@ footer a:hover { text-decoration: underline; }
   .language-selector select { width: 6.75rem; padding-inline: .4rem; }
   button { width: 100%; }
 }
-.slider { width: 100%; accent-color: var(--primary); }

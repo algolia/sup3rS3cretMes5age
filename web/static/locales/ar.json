@@ -16,6 +16,8 @@
   "copy_to_clipboard": "نسخ إلى الحافظة",
   "get_secret_message": "احصل على رسالتك السرية للقراءة مرة واحدة فقط",
   "drag_slider": "اسحب شريط التمرير لعرض الرسالة السرية",
+  "reveal_message": "إظهار الرسالة",
+  "reveal_once_warning": "يمكنك قراءة هذه الرسالة مرة واحدة فقط.",
   "copy_button": "نسخ إلى الحافظة",
   "clear_message": "مسح الرسالة",
   "new_message_button": "إرسال رسالة سرية",

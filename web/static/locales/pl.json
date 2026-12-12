@@ -16,6 +16,8 @@
   "copy_to_clipboard": "Kopiuj do schowka",
   "get_secret_message": "Odbierz swoją tajną wiadomość jednorazowego odczytu",
   "drag_slider": "Przeciągnij suwak, aby wyświetlić tajną wiadomość",
+  "reveal_message": "Pokaż wiadomość",
+  "reveal_once_warning": "Tę wiadomość można przeczytać tylko raz.",
   "copy_button": "Kopiuj do schowka",
   "clear_message": "Wyczyść wiadomość",
   "new_message_button": "Wyślij tajną wiadomość",

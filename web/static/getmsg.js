@@ -1,7 +1,7 @@
 /**
  * Secret Message Retrieval Interface
  * 
- * Provides slider-based confirmation UI for retrieving one-time secret messages
+ * Provides a deliberate reveal action for retrieving one-time secret messages
  * from the /secret/redeem API endpoint. Supports both text messages and file downloads
  * with automatic base64 decoding. All event handlers are CSP-compliant.
  */
@@ -72,7 +72,8 @@ function parseLink(params) {
     return values.size > 0 ? { values, ambiguous } : null;
 }
 
-const slider = $('#myRange');
+const revealButton = $('#reveal-message');
+const revealPanel = $('#reveal-panel');
 const clearButton = $('#clear-message');
 const newMessageButton = $('.encrypt[name="newMsg"]');
 let revealRequest;
@@ -84,10 +85,9 @@ function clearMessage() {
     $('.input-field').classList.add('hidden');
     $('.clipboard').classList.add('hidden');
     clearButton.classList.add('hidden');
-    $('.slidecontainer').classList.add('hidden');
+    revealPanel.classList.add('hidden');
     $('.button').classList.remove('hidden');
-    slider.value = 0;
-    slider.disabled = true;
+    revealButton.disabled = true;
 }
 
 clearButton.addEventListener('click', () => {
@@ -111,16 +111,15 @@ window.addEventListener('hashchange', () => {
     clearMessage();
     revealRequest = undefined;
     pendingLink = captureLink();
-    slider.disabled = false;
-    $('.slidecontainer').classList.remove('hidden');
+    revealButton.disabled = false;
+    revealPanel.classList.remove('hidden');
     $('.button').classList.add('hidden');
     $('.clipboard').classList.remove('hidden');
     clearButton.classList.remove('hidden');
 });
 
-// Slider input handler
-slider.addEventListener('input', event => {
-    if (event.isTrusted && slider.value === '100') {
+revealButton.addEventListener('click', event => {
+    if (event.isTrusted) {
         showSecret();
     }
 });
@@ -160,10 +159,10 @@ async function redeem(token, signal) {
 
 // Consume the captured credentials once, after the deliberate reveal.
 async function showSecret() {
-    if (slider.disabled) {
+    if (revealButton.disabled) {
         return;
     }
-    slider.disabled = true;
+    revealButton.disabled = true;
     const request = new window.AbortController();
     revealRequest = request;
     const link = pendingLink;
@@ -207,10 +206,10 @@ async function showSecret() {
 
 function showMsg(msg) {
     $('#textarea1').value = msg;
-    slider.value = 0;
-    $('.slidecontainer').classList.add('hidden');
+    revealPanel.classList.add('hidden');
     $('.input-field').classList.remove('hidden');
     $('.button').classList.remove('hidden');
+    $('#textarea1').focus();
 }
 
 var saveData = (function () {

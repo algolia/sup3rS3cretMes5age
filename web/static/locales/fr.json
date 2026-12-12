@@ -16,6 +16,8 @@
   "copy_to_clipboard": "Copier dans le presse-papier",
   "get_secret_message": "Obtenez votre message secret à usage unique et en lecture seule",
   "drag_slider": "Faites glisser le curseur pour afficher le message secret",
+  "reveal_message": "Révéler le message",
+  "reveal_once_warning": "Vous ne pouvez lire ce message qu’une seule fois.",
   "copy_button": "Copier dans le presse-papier",
   "clear_message": "Effacer le message",
   "new_message_button": "Envoyer un message secret",

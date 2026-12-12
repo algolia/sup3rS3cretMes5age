@@ -46,7 +46,7 @@ module.exports = async ({ page, context }) => {
   await page.goto(privateLink.toString(), { waitUntil: 'networkidle' });
   assert.equal(privateRequests.filter(({ path }) => path.startsWith('/secret')).length, 0);
   const item = page.waitForEvent('download');
-  await page.locator('#myRange').press('End');
+  await page.locator('#reveal-message').press('Enter');
   const download = await item;
   assert.equal(await message.inputValue(), text);
   assert.equal(download.suggestedFilename(), filename);
@@ -62,7 +62,7 @@ module.exports = async ({ page, context }) => {
 
   const revealLegacy = async link => {
     await page.goto(link, { waitUntil: 'networkidle' });
-    await page.locator('#myRange').press('End');
+    await page.locator('#reveal-message').press('Enter');
     await message.waitFor();
     assert.equal(await message.inputValue(), text);
   };
