@@ -107,15 +107,22 @@ document.addEventListener('DOMContentLoaded', function() {
   });
   document.addEventListener('translations-applied', updateUploadFeedback);
 
-  fetch('/config')
+  const configController = new window.AbortController();
+  const configTimeout = window.setTimeout(() => configController.abort(), 3000);
+  const useFragmentLinks = fetch('/config', {
+    cache: 'no-store',
+    signal: configController.signal
+  })
     .then(response => response.ok ? response.json() : null)
     .then(config => {
       if (Number.isSafeInteger(config?.maxFileBytes) && config.maxFileBytes > 0) {
         maxFileBytes = config.maxFileBytes;
         updateUploadFeedback();
       }
+      return config?.fragmentLinks === true;
     })
-    .catch(() => { /* The server still validates uploads if config is unavailable. */ });
+    .catch(() => false)
+    .finally(() => window.clearTimeout(configTimeout));
 
   form.addEventListener('submit', async function(e) {
     e.preventDefault();
@@ -151,8 +158,11 @@ document.addEventListener('DOMContentLoaded', function() {
         return;
       }
       resetDraft();
-      showURL(data.token, data.filetoken, data.filename);
-      setLinkReady(true);
+      const fragment = await useFragmentLinks;
+      if (!request.signal.aborted) {
+        showURL(data.token, data.filetoken, data.filename, fragment);
+        setLinkReady(true);
+      }
     } catch {
       if (!request.signal.aborted) {
         submissionError = 'error_creating';
@@ -167,14 +177,11 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 });
 
-function showURL(token, filetoken, filename) {
-  const urlTextarea = $("#url");
-
-  if (filetoken) {
-    urlTextarea.value = 
-      `${window.location.origin}/getmsg?token=${encodeURIComponent(token)}&filetoken=${encodeURIComponent(filetoken)}&filename=${encodeURIComponent(filename)}`;
-    return;
-  }
-
-  urlTextarea.value = `${window.location.origin}/getmsg?token=${encodeURIComponent(token)}`;
+function showURL(token, filetoken, filename, fragment) {
+  const delimiter = fragment ? '#' : '?';
+  const tokenParam = 'token=' + encodeURIComponent(token);
+  const fileParams = filetoken
+    ? '&filetoken=' + encodeURIComponent(filetoken) + '&filename=' + encodeURIComponent(filename)
+    : '';
+  $('#url').value = `${window.location.origin}/getmsg${delimiter}${tokenParam}${fileParams}`;
 }

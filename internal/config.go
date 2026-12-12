@@ -35,6 +35,8 @@ type conf struct {
 	TrustedProxies []*net.IPNet
 	// MaxFileBytes limits the raw attachment size. Zero disables this limit.
 	MaxFileBytes int64
+	// FragmentLinks enables generation of links with tokens in the URL fragment.
+	FragmentLinks bool
 }
 
 // Environment variable names for application configuration.
@@ -59,6 +61,8 @@ const (
 	TrustedProxiesVarenv = "SUPERSECRETMESSAGE_TRUSTED_PROXIES"
 	// MaxFileBytesVarenv is the environment variable for the optional attachment limit.
 	MaxFileBytesVarenv = "SUPERSECRETMESSAGE_MAX_FILE_BYTES"
+	// FragmentLinksVarenv is the environment variable for fragment link generation.
+	FragmentLinksVarenv = "SUPERSECRETMESSAGE_FRAGMENT_LINKS"
 )
 
 // LoadConfig loads and validates application configuration from environment variables.
@@ -107,6 +111,7 @@ func LoadConfig() conf {
 	}
 
 	cnf.TrustedProxies = parseTrustedProxies(os.Getenv(TrustedProxiesVarenv))
+	cnf.FragmentLinks = strings.EqualFold(os.Getenv(FragmentLinksVarenv), "true")
 	if raw := os.Getenv(MaxFileBytesVarenv); raw != "" {
 		limit, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil || limit < 0 {
