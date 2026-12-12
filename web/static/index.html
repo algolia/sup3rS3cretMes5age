@@ -33,12 +33,14 @@
           <div class="input-field">
             <span data-i18n="upload_file">Upload Secret File:</span>
             <div class="custom-file-input">
-              <input id='file-input' type="file" name="file" size=25 class="hidden-file-input">
+              <input id='file-input' type="file" name="file" aria-describedby="file-size create-error" size=25 class="hidden-file-input">
               <label for="file-input" class="file-label">
                 <span class="file-button" data-i18n="choose_file">Choose File</span>
                 <span class="file-name" data-i18n="no_file_chosen">No file chosen</span>
               </label>
             </div>
+            <p id="file-size" role="status" hidden></p>
+            <p id="create-error" role="alert" hidden></p>
             <textarea id="textarea1" name="msg" data-i18n="paste_message" placeholder="Paste your message here" required></textarea>
           </div>
           <div class="ttl">
