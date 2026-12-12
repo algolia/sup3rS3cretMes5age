@@ -122,7 +122,7 @@ button {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-button:hover { background: var(--primary-hover); }
+button:where(:hover) { background: var(--primary-hover); }
 button:disabled { cursor: wait; }
 .file-button, #clear-message, [name="newMsg"] {
   color: var(--ink);

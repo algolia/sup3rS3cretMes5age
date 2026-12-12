@@ -22,6 +22,18 @@ module.exports = async ({ page, mobile }) => {
   assert.equal(await picker.inputValue(), override);
   await page.click('#reveal-message');
   await page.locator('#message-unavailable').waitFor();
+  // Secondary actions keep their neutral surface and text on hover.
+  const next = page.locator('[name="newMsg"]');
+  const colors = () => next.evaluate(button => {
+    const {color, backgroundColor} = getComputedStyle(button);
+    return [color, backgroundColor];
+  });
+  await picker.hover();
+  const resting = await colors();
+  await next.hover();
+  assert.ok(await next.evaluate(button => button.matches(':hover')));
+  assert.deepEqual(await colors(), resting);
+
   await picker.selectOption('system');
   await theme(system);
   await page.emulateMedia({colorScheme: override});
