@@ -85,7 +85,7 @@ func TestAttachmentLimitOverHTTP(t *testing.T) {
 
 			configResponse, err := listener.Client().Get(listener.URL + "/config")
 			require.NoError(t, err)
-			defer configResponse.Body.Close()
+			defer func() { _ = configResponse.Body.Close() }()
 			require.Equal(t, http.StatusOK, configResponse.StatusCode)
 			assert.Equal(t, "no-store", configResponse.Header.Get("Cache-Control"))
 			var config map[string]int64
@@ -97,7 +97,7 @@ func TestAttachmentLimitOverHTTP(t *testing.T) {
 			body, contentType := multipartSecret(t, msg, filename, content)
 			res, err := listener.Client().Post(listener.URL+"/secret", contentType, body)
 			require.NoError(t, err)
-			defer res.Body.Close()
+			defer func() { _ = res.Body.Close() }()
 			require.Equal(t, tc.status, res.StatusCode)
 			if tc.status == http.StatusRequestEntityTooLarge {
 				var response map[string]string
@@ -117,7 +117,7 @@ func TestAttachmentLimitOverHTTP(t *testing.T) {
 			} {
 				res, err := listener.Client().Get(listener.URL + "/secret?token=" + url.QueryEscape(part.token))
 				require.NoError(t, err)
-				defer res.Body.Close()
+				defer func() { _ = res.Body.Close() }()
 				require.Equal(t, http.StatusOK, res.StatusCode)
 				var secret MsgResponse
 				require.NoError(t, json.UnmarshalRead(res.Body, &secret))
