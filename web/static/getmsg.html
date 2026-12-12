@@ -38,10 +38,9 @@
     <main class="send">
       <div class="container">
         <h1 data-i18n="secret_message">Secret Message</h1>
-        <p class="subtitle" data-i18n="get_secret_message">Get your secret one-time read only message</p>
-        <div class="slidecontainer">
-          <h2 id="reveal-label" data-i18n="drag_slider">Drag the slider to display the Secret Message</h2>
-          <input type="range" min="0" max="100" value="0" step="5" class="slider" id="myRange" aria-labelledby="reveal-label">
+        <div id="reveal-panel">
+          <p id="reveal-warning" class="subtitle" data-i18n="reveal_once_warning">You can read this message only once.</p>
+          <button id="reveal-message" class="encrypt" type="button" aria-describedby="reveal-warning" data-i18n="reveal_message">Reveal message</button>
         </div>
         <div class="input-field hidden">
           <textarea id="textarea1" name="msg" class="materialize-textarea" data-i18n="message_placeholder" placeholder="Message should appear here" autocomplete="off" readonly></textarea>

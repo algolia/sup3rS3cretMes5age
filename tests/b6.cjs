@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 
 module.exports = async ({ page }) => {
   const message = page.locator('#textarea1');
-  const slider = page.locator('#myRange');
+  const revealButton = page.locator('#reveal-message');
   const fixture = 'Disposable test message';
   const filename = 'notes & café + 100%.txt';
   const bytes = Buffer.from([0, 120, 255, 10]);
@@ -54,13 +54,9 @@ module.exports = async ({ page }) => {
   };
 
   await open('/getmsg?token=disposable-text&lang=en');
-  await slider.evaluate(input => {
-    input.value = '100';
-    input.dispatchEvent(new Event('input'));
-    input.value = '0';
-  });
+  await revealButton.evaluate(button => button.click());
   assert.equal(requests.length, 0);
-  await slider.press('End');
+  await revealButton.press('Enter');
   await message.waitFor();
   assert.equal(await message.inputValue(), fixture);
   verifyRequests(['disposable-text']);
@@ -70,7 +66,7 @@ module.exports = async ({ page }) => {
   await assertScrubbed('de');
   assert.equal(requests.length, 0);
   const downloadPromise = page.waitForEvent('download');
-  await slider.press('End');
+  await revealButton.press('Enter');
   const download = await downloadPromise;
   assert.equal(await message.inputValue(), fixture);
   assert.equal(download.suggestedFilename(), filename);
@@ -82,27 +78,27 @@ module.exports = async ({ page }) => {
   verifyRequests(['disposable-text', 'disposable-file']);
 
   await open('/getmsg?token=disposable-text&lang=en#token=other');
-  await slider.press('End');
+  await revealButton.press('Enter');
   await message.waitFor();
   assert.equal(await message.inputValue(), 'Invalid or missing token');
   verifyRequests([]);
 
   await open('/getmsg?token=disposable-text&token=other&lang=en');
-  await slider.press('End');
+  await revealButton.press('Enter');
   await message.waitFor();
   assert.equal(await message.inputValue(), 'Invalid or missing token');
   verifyRequests([]);
 
   await open('/getmsg?lang=en#token=disposable-text');
   await page.reload();
-  await slider.press('End');
+  await revealButton.press('Enter');
   await message.waitFor();
   assert.equal(await message.inputValue(), 'Invalid or missing token');
   verifyRequests([]);
 
   mode = 'redirect';
   await open('/getmsg?token=disposable-text&lang=en');
-  await slider.press('End');
+  await revealButton.press('Enter');
   await message.waitFor();
   assert.equal(await message.inputValue(), 'Message was already deleted :(');
   verifyRequests(['disposable-text']);
@@ -113,9 +109,11 @@ module.exports = async ({ page }) => {
   const started = new Promise(resolve => { requestStarted = resolve; });
   await open('/getmsg?lang=en#token=disposable-text');
   try {
-    await slider.press('End');
+    await revealButton.press('Enter');
     await started;
-    assert.equal(await slider.isDisabled(), true);
+    assert.equal(await revealButton.isDisabled(), true);
+    await page.keyboard.press('Enter');
+    assert.equal(requests.length, 1);
     await page.evaluate(() => {
       window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
     });
