@@ -24,3 +24,18 @@ func TestLoadConfig(t *testing.T) {
 	assert.False(t, cnf.HttpsRedirectEnabled)
 	assert.Equal(t, []string{"http://localhost", "https://example.com"}, cnf.AllowedOrigins)
 }
+
+func TestLoadConfigMaxFileBytes(t *testing.T) {
+	t.Setenv(HttpBindingAddressVarenv, ":8080")
+	for _, tc := range []struct {
+		raw  string
+		want int64
+	}{
+		{"", 0},
+		{"0", 0},
+		{"786432", 786432},
+	} {
+		t.Setenv(MaxFileBytesVarenv, tc.raw)
+		assert.Equal(t, tc.want, LoadConfig().MaxFileBytes)
+	}
+}
