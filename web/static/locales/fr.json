@@ -1,4 +1,8 @@
 {
+  "theme": "Thème",
+  "theme_system": "Système",
+  "theme_light": "Clair",
+  "theme_dark": "Sombre",
   "secret_message": "Message Secret",
   "send_secret_message": "Créez un lien privé qui ne peut être ouvert qu'une seule fois.",
   "paste_message": "Collez votre message ici",
