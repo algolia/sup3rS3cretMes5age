@@ -30,3 +30,4 @@ eslint.config.mjs
 
 # Project files
 LICENSE
+tests
