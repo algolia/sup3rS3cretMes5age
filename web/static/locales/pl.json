@@ -33,6 +33,8 @@
   "link_ready": "Link gotowy",
   "expires_at": "Wygasa {time}",
   "share_link": "Link do udostępnienia",
+  "show_link": "Pokaż link",
+  "hide_link": "Ukryj link",
   "copy_link": "Skopiuj link",
   "create_another": "Utwórz kolejny",
   "link_copied": "Link skopiowany.",

@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const composerHeading = $$('.container > h1, .container > p.subtitle');
   const ready = $('.success-encrypted');
   const link = $('#url');
+  const toggleLink = $('#toggle-link');
   const expiry = $('#link-expiry');
   const copy = $('.clipboard');
   const copied = $('#copy-complete');
@@ -106,12 +107,35 @@ document.addEventListener('DOMContentLoaded', function() {
     createStatus.hidden = !submitting;
   }
 
+  function updateToggleLabel() {
+    if (!toggleLink) return;
+    const label = link.type === 'password'
+      ? translate('show_link', 'Show link')
+      : translate('hide_link', 'Hide link');
+    toggleLink.setAttribute('aria-label', label);
+    toggleLink.title = label;
+  }
+
+  function setLinkVisible(visible) {
+    link.type = visible ? 'text' : 'password';
+    updateToggleLabel();
+  }
+
+  if (toggleLink) {
+    updateToggleLabel();
+    toggleLink.hidden = false;
+    toggleLink.addEventListener('click', () => {
+      setLinkVisible(link.type === 'password');
+      copyHelp.hidden = true;
+    });
+  }
+
   function clearComposer() {
     creationRequest?.abort();
     creationRequest = undefined;
     setSubmitting(false);
     resetDraft();
-    link.type = 'password';
+    setLinkVisible(false);
     link.value = '';
     expiresAt = undefined;
     renderExpiry();
@@ -133,10 +157,10 @@ document.addEventListener('DOMContentLoaded', function() {
     copied.hidden = !success;
     copyHelp.hidden = success;
     if (success) {
-      link.type = 'password';
+      setLinkVisible(false);
       copy.focus();
     } else {
-      link.type = 'text';
+      setLinkVisible(true);
       link.focus();
       link.select();
     }
@@ -158,6 +182,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   });
   document.addEventListener('translations-applied', () => {
+    updateToggleLabel();
     updateUploadFeedback();
     renderExpiry();
   });

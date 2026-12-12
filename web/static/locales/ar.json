@@ -33,6 +33,8 @@
   "link_ready": "الرابط جاهز",
   "expires_at": "تنتهي الصلاحية في {time}",
   "share_link": "رابط المشاركة",
+  "show_link": "إظهار الرابط",
+  "hide_link": "إخفاء الرابط",
   "copy_link": "نسخ الرابط",
   "create_another": "إنشاء رابط آخر",
   "link_copied": "تم نسخ الرابط.",
