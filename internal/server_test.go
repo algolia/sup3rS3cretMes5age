@@ -1019,3 +1019,15 @@ func TestLinkPagesReferrerPolicy(t *testing.T) {
 		})
 	}
 }
+
+func TestFragmentLinkConfigResponse(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		server := NewServer(conf{MaxFileBytes: 786432, FragmentLinks: enabled}, NewSecretHandlers(&FakeSecretMsgStorer{}))
+		server.echo.Logger.SetOutput(io.Discard)
+		recorder := httptest.NewRecorder()
+		server.handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/config", nil))
+		assert.Equal(t, http.StatusOK, recorder.Code)
+		assert.Equal(t, "no-store", recorder.Header().Get(echo.HeaderCacheControl))
+		assert.JSONEq(t, fmt.Sprintf(`{"maxFileBytes":786432,"fragmentLinks":%t}`, enabled), recorder.Body.String())
+	}
+}
