@@ -1,4 +1,8 @@
 {
+  "theme": "المظهر",
+  "theme_system": "النظام",
+  "theme_light": "فاتح",
+  "theme_dark": "داكن",
   "secret_message": "رسالة سرية",
   "send_secret_message": "أرسل رسالة سرية للقراءة مرة واحدة فقط",
   "paste_message": "الصق رسالتك هنا",

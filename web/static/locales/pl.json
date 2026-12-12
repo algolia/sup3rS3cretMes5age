@@ -1,4 +1,8 @@
 {
+  "theme": "Motyw",
+  "theme_system": "Systemowy",
+  "theme_light": "Jasny",
+  "theme_dark": "Ciemny",
   "secret_message": "Tajna wiadomość",
   "send_secret_message": "Wyślij tajną wiadomość jednorazowego odczytu",
   "paste_message": "Wklej tutaj swoją wiadomość",
