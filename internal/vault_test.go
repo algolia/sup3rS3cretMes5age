@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -531,6 +532,65 @@ func TestNewVaultWithDeploymentPolicy(t *testing.T) {
 	assert.Equal(t, "round trip", msg)
 	_, err = v.Get(token)
 	assert.Error(t, err)
+}
+
+func TestVaultConcurrentCredentials(t *testing.T) {
+	ln, c := createTestVault(t)
+	t.Cleanup(func() { _ = ln.Close() })
+
+	// Exercise the boot-time explicit-address override with a different
+	// agent address, including later clients that reuse the connection pool.
+	t.Setenv(api.EnvVaultAgentAddr, "http://127.0.0.1:1")
+	serviceToken, err := c.Auth().Token().Create(&api.TokenCreateRequest{
+		Lease:     "60s",
+		Renewable: boolPtr(true),
+		Period:    "60s",
+	})
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	store, err := NewVault(ctx, c.Address(), "secret/test/", serviceToken.Auth.ClientToken)
+	require.NoError(t, err)
+
+	var workers sync.WaitGroup
+	for i := range 24 {
+		workers.Go(func() {
+			message := fmt.Sprintf("disposable message %d", i)
+			token, err := store.Store(message, "5m")
+			if !assert.NoError(t, err) {
+				return
+			}
+			got, err := store.Get(token)
+			assert.NoError(t, err)
+			assert.True(t, got == message, "read returned a different secret")
+		})
+	}
+	workers.Go(func() {
+		client, err := store.newVaultClient()
+		if !assert.NoError(t, err) {
+			return
+		}
+		_, err = client.Auth().Token().RenewSelfWithContext(ctx, 0)
+		assert.NoError(t, err)
+	})
+	workers.Wait()
+
+	token, err := store.Store("disposable replay check", "5m")
+	require.NoError(t, err)
+	var successes atomic.Int64
+	for range 24 {
+		workers.Go(func() {
+			got, err := store.Get(token)
+			if err == nil {
+				assert.True(t, got == "disposable replay check")
+				successes.Add(1)
+			}
+		})
+	}
+	workers.Wait()
+	require.EqualValues(t, 1, successes.Load())
+	_, err = store.Get(serviceToken.Auth.ClientToken)
+	require.ErrorIs(t, err, errServiceTokenSubmitted)
 }
 
 // TestRenewTokenStopsOnContextCancel pins the shutdown path of the renewal

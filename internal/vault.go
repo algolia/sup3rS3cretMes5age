@@ -47,6 +47,9 @@ type vault struct {
 	prefix string
 	// token is the effective service token pinned at startup.
 	token string
+	// clientConfig shares the Vault HTTP pool across independently
+	// authenticated API clients. It is configured once during startup.
+	clientConfig *api.Config
 	// httpTimeout overrides the per-request Vault API timeout (tests inject
 	// a smaller value); zero means the vaultHTTPTimeout default.
 	httpTimeout time.Duration
@@ -63,11 +66,23 @@ type vault struct {
 func NewVault(ctx context.Context, address string, prefix string, token string) (*vault, error) {
 	v := &vault{address: address, prefix: prefix, token: token}
 
-	c, err := v.newVaultClient()
+	config := api.DefaultConfig()
+	c, err := v.configureVaultClient(config)
 	if err != nil {
 		return nil, fmt.Errorf("vault client initialization failed: %w", err)
 	}
 	v.token = c.Token()
+
+	// SetAddress gives the explicit address priority during boot. Retain
+	// that selection when the SDK builds new clients from this config.
+	if address != "" {
+		config.AgentAddress = ""
+	}
+	// The SDK changes Transport.DialContext each time it parses a Unix
+	// address. Keep separate transports for that path.
+	if !strings.HasPrefix(config.Address, "unix://") && !strings.HasPrefix(config.AgentAddress, "unix://") {
+		v.clientConfig = config
+	}
 
 	// Boot validation (lookup + capability checks) must not hang forever on
 	// a Vault that accepts connections but stops responding — a hung boot
@@ -337,36 +352,39 @@ func tokenFromCreateResponse(s *api.Secret) (string, error) {
 // If the vault address is empty, it defaults to using the VAULT_ADDR environment variable.
 // If the vault token is empty, it defaults to using the VAULT_TOKEN environment variable.
 func (v vault) newVaultClient() (*api.Client, error) {
-	c, err := api.NewClient(api.DefaultConfig())
+	if v.clientConfig == nil {
+		return v.configureVaultClient(api.DefaultConfig())
+	}
+	// The SDK creates a distinct Client token and header state while
+	// reusing the configured HTTP client and its connection pool.
+	c, err := api.NewClient(v.clientConfig)
 	if err != nil {
 		return nil, err
 	}
+	c.SetToken(v.token)
+	return c, nil
+}
 
-	// Every request — including the contextless Store/Get calls — is
-	// bounded: the api client wraps each request in a context with this
-	// timeout (RawRequestWithContext → withConfiguredTimeout), so a Vault
-	// that accepts connections but never answers cannot hang request
-	// goroutines (or the boot self-test goroutine) until the process
-	// exits. The Vault default is 60s; align it with the boot bound.
-	timeout := v.httpTimeout
-	if timeout == 0 {
-		timeout = vaultHTTPTimeout
+func (v vault) configureVaultClient(config *api.Config) (*api.Client, error) {
+	// Every request, including Store/Get, is bounded even when Vault
+	// accepts a connection and never answers.
+	config.Timeout = v.httpTimeout
+	if config.Timeout == 0 {
+		config.Timeout = vaultHTTPTimeout
 	}
-	c.SetClientTimeout(timeout)
+	c, err := api.NewClient(config)
+	if err != nil {
+		return nil, err
+	}
 
 	if v.token != "" {
 		c.SetToken(v.token)
 	}
-
-	if v.address == "" {
-		return c, nil
+	if v.address != "" {
+		if err := c.SetAddress(v.address); err != nil {
+			return nil, err
+		}
 	}
-
-	err = c.SetAddress(v.address)
-	if err != nil {
-		return nil, err
-	}
-
 	return c, nil
 }
 
