@@ -691,18 +691,19 @@ func TestGetSecretWithServiceTokenMatchesNotFoundWireResponse(t *testing.T) {
 		AllowedOrigins:     []string{"*"},
 	}, NewSecretHandlers(store))
 
-	get := func(token string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, "/secret?token="+token, nil)
+	send := func(req *http.Request) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		server.handler().ServeHTTP(rec, req)
 		return rec
 	}
 
-	svc := get(serviceToken)
+	svc := send(httptest.NewRequest(http.MethodGet, "/secret?token="+serviceToken, nil))
+	postedServiceToken := send(newRedeemRequest(t, "/secret/redeem", serviceToken))
 	assert.Zero(t, calls.Load(), "the service token must not reach Vault")
 
-	unknown := get(unknownToken)
-	assert.Equal(t, int32(1), calls.Load(), "an ordinary token must reach Vault")
+	unknown := send(httptest.NewRequest(http.MethodGet, "/secret?token="+unknownToken, nil))
+	postedUnknownToken := send(newRedeemRequest(t, "/secret/redeem", unknownToken))
+	assert.Equal(t, int32(2), calls.Load(), "an ordinary token must reach Vault via each endpoint")
 
 	const wantBody = "{\"message\":\"secret not found or already consumed\"}\n"
 	assert.Equal(t, http.StatusNotFound, svc.Code)
@@ -710,6 +711,12 @@ func TestGetSecretWithServiceTokenMatchesNotFoundWireResponse(t *testing.T) {
 	assert.Equal(t, unknown.Code, svc.Code)
 	assert.Equal(t, unknown.Body.String(), svc.Body.String())
 	assert.Equal(t, unknown.Header().Get(echo.HeaderContentType), svc.Header().Get(echo.HeaderContentType))
+	for _, rec := range []*httptest.ResponseRecorder{postedServiceToken, postedUnknownToken} {
+		assert.Equal(t, http.StatusNotFound, rec.Code)
+		assert.Equal(t, wantBody, rec.Body.String())
+		assert.Equal(t, unknown.Header().Get(echo.HeaderContentType), rec.Header().Get(echo.HeaderContentType))
+		assert.Equal(t, "no-store", rec.Header().Get(echo.HeaderCacheControl))
+	}
 }
 
 // TestTokenSecurityWarnings pins the warning classification and that no
