@@ -39,3 +39,18 @@ func TestLoadConfigMaxFileBytes(t *testing.T) {
 		assert.Equal(t, tc.want, LoadConfig().MaxFileBytes)
 	}
 }
+
+func TestLoadConfigFragmentLinks(t *testing.T) {
+	t.Setenv(HttpBindingAddressVarenv, ":8080")
+	for _, tc := range []struct {
+		raw  string
+		want bool
+	}{
+		{"", false},
+		{"false", false},
+		{"true", true},
+	} {
+		t.Setenv(FragmentLinksVarenv, tc.raw)
+		assert.Equal(t, tc.want, LoadConfig().FragmentLinks)
+	}
+}

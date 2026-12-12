@@ -88,9 +88,11 @@ func TestAttachmentLimitOverHTTP(t *testing.T) {
 			defer func() { _ = configResponse.Body.Close() }()
 			require.Equal(t, http.StatusOK, configResponse.StatusCode)
 			assert.Equal(t, "no-store", configResponse.Header.Get("Cache-Control"))
-			var config map[string]int64
+			var config struct {
+				MaxFileBytes int64 `json:"maxFileBytes"`
+			}
 			require.NoError(t, json.UnmarshalRead(configResponse.Body, &config))
-			assert.Equal(t, map[string]int64{"maxFileBytes": tc.limit}, config)
+			assert.Equal(t, tc.limit, config.MaxFileBytes)
 
 			const msg, filename = "message", "file.bin"
 			content := bytes.Repeat([]byte{0xa5}, tc.size)

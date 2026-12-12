@@ -333,10 +333,12 @@ o secret-file.txt
 * `SUPERSECRETMESSAGE_TLS_CERT_KEY_FILEPATH`: certificate key filepath to use for "manual" TLS.
 * `SUPERSECRETMESSAGE_VAULT_PREFIX`: vault prefix for secrets (default `cubbyhole/`)
 * `SUPERSECRETMESSAGE_TRUSTED_PROXIES`: comma-separated list of trusted proxy IP addresses or CIDR networks (e.g. `10.0.0.1,192.168.0.0/16`). When set, clients are identified from `X-Forwarded-For` **only** for requests whose connection peer is one of these proxies; otherwise the connection peer itself is used. Leave unset when the application is directly exposed: without it, `X-Forwarded-For` is never honored, which prevents rate-limit bypass through spoofed headers. The same list decides whose `X-Forwarded-Proto` is believed by the HTTPS redirect and HSTS: private-network peers (the usual in-cluster ingress controller) are always trusted, but a proxy or load balancer connecting from a **public** address must be listed here, otherwise `SUPERSECRETMESSAGE_HTTPS_REDIRECT_ENABLED=true` redirects in a loop. That proxy must also overwrite `X-Forwarded-Proto` rather than pass the client's value through.
-
-* `SUPERSECRETMESSAGE_MAX_FILE_BYTES`: optional integer limit in bytes for the raw attachment. Leave unset or use `0` to disable this limit. When enabled, a larger file returns HTTP `413` before either secret is stored. Browser clients can read the active value from `GET /config` as `{"maxFileBytes":786432}` or `{"maxFileBytes":0}` when disabled.
+* `SUPERSECRETMESSAGE_MAX_FILE_BYTES`: optional integer limit in bytes for the raw attachment. Leave unset or use `0` to disable this limit. When enabled, a larger file returns HTTP `413` before either secret is stored. Browser clients can read the active `maxFileBytes` value from `GET /config`, which reports `0` when disabled.
+* `SUPERSECRETMESSAGE_FRAGMENT_LINKS`: set to `true` to generate new links with the tokens and optional filename in the URL fragment. The default is `false`. `GET /config` reports this setting as the `fragmentLinks` boolean.
 
 The HTTP body limit is 50 MiB and includes multipart overhead. Attachments grow by about one third when base64-encoded for Vault, and Vault adds its own overhead. Vault 1.21.4 defaults to 1 MiB per JSON string, which fits 768 KiB of raw attachment bytes. For larger files, verify the Vault listener’s `max_json_string_value_length` setting and storage backend alongside the HTTP body limit.
+
+Deploy the version that reads fragment links and the body-based redemption endpoint to all instances before enabling fragment generation. Allow older cached reader scripts to expire before switching generation on. To roll back, set `SUPERSECRETMESSAGE_FRAGMENT_LINKS=false` while keeping both readers and both redemption endpoints deployed so issued links continue to work.
 
 ## Configuration examples
 
