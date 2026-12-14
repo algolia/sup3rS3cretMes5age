@@ -202,7 +202,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const body = new FormData(form);
-    const expiryTime = Date.now() + Number.parseInt(body.get('ttl'), 10) * 3_600_000;
+    const ttlHours = Number.parseInt(body.get('ttl'), 10);
     setSubmitting(true);
     const request = new window.AbortController();
     creationRequest = request;
@@ -218,6 +218,10 @@ document.addEventListener('DOMContentLoaded', function() {
         updateUploadFeedback();
         return;
       }
+      // The token is minted only once the server has received the whole
+      // body, so measure the expiry from the response rather than the
+      // submit click; a slow upload would otherwise show it too early.
+      const respondedAt = Date.now();
       const data = await response.json();
 
       if (request.signal.aborted) {
@@ -227,7 +231,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const fragment = await useFragmentLinks;
       if (!request.signal.aborted) {
         link.value = shareURL(data.token, data.filetoken, data.filename, fragment);
-        expiresAt = expiryTime;
+        expiresAt = respondedAt + ttlHours * 3_600_000;
         renderExpiry();
         setLinkReady(true);
         $('#link-ready').focus();

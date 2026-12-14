@@ -10,7 +10,12 @@ module.exports = async ({ page }) => {
     };
   });
   await page.route('**/config', route => route.fulfill({ json: {} }));
-  await page.route('**/secret', route => route.fulfill({ json: { token: 'disposable-share' } }));
+  // Delay the creation response: expiry must be measured from the moment
+  // the server answers (token mint time), not from the submit click.
+  await page.route('**/secret', async route => {
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    await route.fulfill({ json: { token: 'disposable-share' } });
+  });
 
   await page.goto('/msg?lang=en');
   const message = page.locator('#textarea1');
@@ -22,7 +27,9 @@ module.exports = async ({ page }) => {
   const expiry = page.locator('#link-expiry');
   assert.match(await expiry.textContent(), /^Expires /);
   const deadline = new Date(await expiry.getAttribute('datetime')).getTime();
-  assert.ok(Math.abs(deadline - submittedAt - 24 * 60 * 60 * 1000) < 5000);
+  const dayMs = 24 * 60 * 60 * 1000;
+  assert.ok(deadline >= submittedAt + dayMs + 2500);
+  assert.ok(deadline < submittedAt + dayMs + 5000);
 
   const shareLink = page.locator('#url');
   const value = await shareLink.inputValue();
