@@ -1,6 +1,6 @@
 {
   "secret_message": "Tajna wiadomość",
-  "send_secret_message": "Wyślij tajną wiadomość jednorazowego odczytu",
+  "send_secret_message": "Utwórz prywatny link, który można otworzyć tylko raz.",
   "paste_message": "Wklej tutaj swoją wiadomość",
   "upload_file": "Prześlij tajny plik:",
   "choose_file": "Wybierz plik",

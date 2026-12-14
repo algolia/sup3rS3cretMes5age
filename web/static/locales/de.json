@@ -1,6 +1,6 @@
 {
   "secret_message": "Geheimnachricht",
-  "send_secret_message": "Senden Sie eine geheime Einmal-Nachricht, nur lesbar",
+  "send_secret_message": "Erstellen Sie einen privaten Link, der nur einmal geöffnet werden kann.",
   "paste_message": "Fügen Sie Ihre Nachricht hier ein",
   "upload_file": "Geheime Datei hochladen:",
   "choose_file": "Datei auswählen",

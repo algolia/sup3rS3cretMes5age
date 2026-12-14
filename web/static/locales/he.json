@@ -1,6 +1,6 @@
 {
   "secret_message": "הודעה סודית",
-  "send_secret_message": "שלחו הודעה סודית לקריאה חד-פעמית בלבד",
+  "send_secret_message": "צרו קישור פרטי שניתן לפתוח פעם אחת בלבד.",
   "paste_message": "הדביקו כאן את ההודעה שלכם",
   "upload_file": "העלאת קובץ סודי:",
   "choose_file": "בחירת קובץ",
