@@ -2,7 +2,7 @@
   "secret_message": "Message Secret",
   "send_secret_message": "Créez un lien privé qui ne peut être ouvert qu'une seule fois.",
   "paste_message": "Collez votre message ici",
-  "upload_file": "Téléverser un fichier secret :",
+  "upload_file": "Pièce jointe (facultatif)",
   "choose_file": "Choisir un fichier",
   "no_file_chosen": "Aucun fichier sélectionné",
   "attachment_size": "Taille du fichier : {size}",

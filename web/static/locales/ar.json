@@ -2,7 +2,7 @@
   "secret_message": "رسالة سرية",
   "send_secret_message": "أنشئ رابطًا خاصًا يمكن فتحه مرة واحدة فقط.",
   "paste_message": "الصق رسالتك هنا",
-  "upload_file": "رفع ملف سري:",
+  "upload_file": "مرفق (اختياري)",
   "choose_file": "اختيار ملف",
   "no_file_chosen": "لم يتم اختيار ملف",
   "attachment_size": "حجم الملف: {size}",
