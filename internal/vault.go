@@ -313,6 +313,13 @@ func (v vault) createOneTimeToken(ttl string) (string, error) {
 		ExplicitMaxTTL: ttl,
 		NumUses:        2, //1 to create 2 to get
 		Renewable:      &notRenewable,
+		// A non-root parent's child inherits the parent's policies when none
+		// are requested. The one-time token is given to the message
+		// recipient, so it must not inherit the service policy (notably
+		// auth/token/create) — that would let the recipient mint further
+		// tokens and defeat the two-use guarantee. default supplies the
+		// token's own cubbyhole.
+		Policies: []string{"default"},
 	})
 	if err != nil {
 		return "", err

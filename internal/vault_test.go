@@ -53,7 +53,7 @@ func TestStoreAndGet(t *testing.T) {
 	ln, c := createTestVault(t)
 	defer func() { _ = ln.Close() }()
 
-	v, err := NewVault(context.Background(), c.Address(), "secret/test/", c.Token())
+	v, err := NewVault(context.Background(), c.Address(), "cubbyhole/", c.Token())
 	assert.NoError(t, err)
 	secret := "my secret"
 	token, err := v.Store(secret, "")
@@ -68,7 +68,7 @@ func TestMsgCanOnlyBeAccessedOnce(t *testing.T) {
 	ln, c := createTestVault(t)
 	defer func() { _ = ln.Close() }()
 
-	v, err := NewVault(context.Background(), c.Address(), "secret/test/", c.Token())
+	v, err := NewVault(context.Background(), c.Address(), "cubbyhole/", c.Token())
 	assert.NoError(t, err)
 	secret := "my secret"
 	token, err := v.Store(secret, "")
@@ -533,6 +533,48 @@ func TestNewVaultWithDeploymentPolicy(t *testing.T) {
 	assert.Error(t, err)
 }
 
+// TestStoreCreatesDefaultOnlyOneTimeToken pins the policies of the token handed
+// to a message recipient. Under a non-root service token, Vault children inherit
+// the parent's policies unless the request names them, so the recipient would
+// otherwise inherit auth/token/create and could mint further tokens, defeating
+// the two-use guarantee.
+func TestStoreCreatesDefaultOnlyOneTimeToken(t *testing.T) {
+	ln, c := createTestVault(t)
+	defer func() { _ = ln.Close() }()
+
+	policy, err := os.ReadFile("../deploy/vault-policy.hcl")
+	require.NoError(t, err)
+	require.NoError(t, c.Sys().PutPolicy("sup3rs3cretmes5age", string(policy)))
+
+	// Same shape as the documented service token: dedicated policy + default.
+	parent, err := c.Auth().Token().Create(&api.TokenCreateRequest{
+		Policies: []string{"sup3rs3cretmes5age", "default"},
+		Period:   "720h",
+		NoParent: true,
+	})
+	require.NoError(t, err)
+
+	v, err := NewVault(t.Context(), c.Address(), "cubbyhole/", parent.Auth.ClientToken)
+	require.NoError(t, err)
+
+	token, err := v.Store("pinned", "")
+	require.NoError(t, err)
+
+	// Inspect the one-time token as an administrator: only the stock default
+	// policy (cubbyhole access), never the service policy. Looking it up with
+	// the token itself would spend one of its two uses.
+	lookup, err := c.Auth().Token().Lookup(token)
+	require.NoError(t, err)
+	assert.Equal(t, []interface{}{"default"}, lookup.Data["policies"])
+
+	// The token still carries the message exactly once.
+	msg, err := v.Get(token)
+	require.NoError(t, err)
+	assert.Equal(t, "pinned", msg)
+	_, err = v.Get(token)
+	assert.Error(t, err)
+}
+
 // TestRenewTokenStopsOnContextCancel pins the shutdown path of the renewal
 // lifecycle: with a renewable token whose watcher is running, cancelling the
 // context must stop the watcher and make renewToken return (no deadlock, no
@@ -595,16 +637,18 @@ func TestNewVaultFailsWhenRenewSelfDenied(t *testing.T) {
 	ln, c := createTestVault(t)
 	defer func() { _ = ln.Close() }()
 
+	// The service token must carry the default policy (one-time tokens request
+	// it), so deny renew-self by overriding the test Vault's built-in default:
+	// it keeps lookup, token creation and storage access but not renew-self.
 	policy := `
 path "auth/token/lookup-self" { capabilities = ["read"] }
 path "auth/token/create" { capabilities = ["update"] }
 path "secret/test/*" { capabilities = ["create", "read", "update"] }`
-	assert.NoError(t, c.Sys().PutPolicy("worker-norenew", policy))
+	assert.NoError(t, c.Sys().PutPolicy("default", policy))
 	secret, err := c.Auth().Token().Create(&api.TokenCreateRequest{
-		Policies:        []string{"worker-norenew"},
-		TTL:             "60s",
-		Renewable:       boolPtr(true),
-		NoDefaultPolicy: true,
+		Policies:  []string{"default"},
+		TTL:       "60s",
+		Renewable: boolPtr(true),
 	})
 	if !assert.NoError(t, err) {
 		return
@@ -782,7 +826,7 @@ path "secret/test/*" { capabilities = ["create", "read", "update"] }`
 			var logs bytes.Buffer
 			previous := log.Writer()
 			log.SetOutput(&logs)
-			_, err := NewVault(t.Context(), c.Address(), "secret/test/", token)
+			_, err := NewVault(t.Context(), c.Address(), "cubbyhole/", token)
 			log.SetOutput(previous)
 			require.NoError(t, err)
 
