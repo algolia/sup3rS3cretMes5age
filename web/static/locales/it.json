@@ -44,6 +44,7 @@
   "message_already_deleted": "Il messaggio è già stato eliminato :(",
   "message_unavailable": "Il messaggio non è disponibile. Chiedi un nuovo link a chi lo ha inviato.",
   "reveal_network_error": "Impossibile caricare il messaggio. Controlla la connessione.",
+  "reveal_service_error": "Il servizio dei messaggi non è disponibile al momento. Riprova più tardi.",
   "reveal_rate_limited": "Troppe richieste. Attendi un momento prima di aprire un altro link.",
   "attachment_unavailable": "Impossibile scaricare l’allegato.",
   "error_creating": "Si è verificato un errore durante la creazione del messaggio segreto.",

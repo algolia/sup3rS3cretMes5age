@@ -161,7 +161,10 @@ async function redeem(token, signal) {
             return { msg: data.msg };
         }
     } catch {
-        // Network and malformed response details stay out of the UI and logs.
+        // The request may never have reached the service: report a
+        // connection failure, not a server-side one. Details stay out of
+        // the UI and logs.
+        return { network: true };
     }
     return {};
 }
@@ -172,16 +175,20 @@ function showStatus(selector) {
     return activeStatus;
 }
 
-function showRevealError(status) {
+function showRevealError(result) {
     revealPanel.classList.add('hidden');
     copyButton.classList.add('hidden');
     clearButton.classList.add('hidden');
     actions.classList.remove('hidden');
-    let selector = '#reveal-network-error';
-    if (status === 400 || status === 404) {
+    // Any HTTP status we do not recognise is a service-side failure; the
+    // connectivity message is reserved for a request that never completed.
+    let selector = '#reveal-service-error';
+    if (result.status === 400 || result.status === 404) {
         selector = '#message-unavailable';
-    } else if (status === 429) {
+    } else if (result.status === 429) {
         selector = '#reveal-rate-limited';
+    } else if (result.network) {
+        selector = '#reveal-network-error';
     }
     showStatus(selector).focus();
 }
@@ -204,9 +211,23 @@ async function showSecret() {
     }
     if (result.msg === undefined) {
         await whenLanguageReady();
-        if (!signal.aborted) {
-            showRevealError(result.status);
+        if (signal.aborted) {
+            return;
         }
+        if (result.status === 429) {
+            // The rate limiter rejects before the token is consumed: keep
+            // the captured link and let the recipient try again once the
+            // window has passed.
+            pendingLink = link;
+            revealButton.disabled = false;
+            revealPanel.classList.remove('hidden');
+            copyButton.classList.add('hidden');
+            actions.classList.add('hidden');
+            clearButton.classList.remove('hidden');
+            showStatus('#reveal-rate-limited').focus();
+            return;
+        }
+        showRevealError(result);
         return;
     }
     showMsg(result.msg);
@@ -224,7 +245,11 @@ async function showSecret() {
         } catch {
             // Invalid file data produces the same notice as a failed download.
         }
-        showStatus('#attachment-unavailable');
+        // Announce in the active language: a switch may still be applying.
+        await whenLanguageReady();
+        if (!signal.aborted) {
+            showStatus('#attachment-unavailable');
+        }
     }
 }
 
