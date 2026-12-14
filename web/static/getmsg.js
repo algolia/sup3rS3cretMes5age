@@ -156,7 +156,13 @@ async function redeem(token, signal) {
         if (!response.ok) {
             return { status: response.status };
         }
-        const data = await response.json();
+        let data;
+        try {
+            data = await response.json();
+        } catch {
+            // A malformed body is a service failure, not a lost connection.
+            return {};
+        }
         if (typeof data?.msg === 'string') {
             return { msg: data.msg };
         }
@@ -198,6 +204,9 @@ async function showSecret() {
     if (revealButton.disabled) {
         return;
     }
+    // A retry must not leave the previous attempt's notice on screen.
+    activeStatus?.classList.add('hidden');
+    activeStatus = undefined;
     revealButton.disabled = true;
     const request = new window.AbortController();
     revealRequest = request;
@@ -257,6 +266,7 @@ function showMsg(msg) {
     $('#textarea1').value = msg;
     revealPanel.classList.add('hidden');
     $('.input-field').classList.remove('hidden');
+    copyButton.classList.remove('hidden');
     actions.classList.remove('hidden');
     $('#textarea1').focus();
 }
