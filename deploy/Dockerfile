@@ -57,7 +57,10 @@ RUN set -eu && \
     do \
       node-minify --compressor html-minifier --input "$fi" --output "min.$fi" && mv "min.$fi" "$fi"; \
     done && \
-    node-minify --compressor lightningcss --input application.css --output min.application.css && mv min.application.css application.css && \
+    for fi in *.css; \
+    do \
+      node-minify --compressor lightningcss --input "$fi" --output "min.$fi" && mv "min.$fi" "$fi"; \
+    done && \
     ls -l && \
     if [ -d locales ]; then \
       for fi in locales/*.json; do \
