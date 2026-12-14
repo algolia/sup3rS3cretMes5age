@@ -62,7 +62,7 @@ func benchmarkVaultOperation(b *testing.B, message string, read bool, clients in
 
 	ctx, cancel := context.WithCancel(context.Background())
 	b.Cleanup(cancel)
-	store, err := NewVault(ctx, server.URL, "secret/benchmark/", rootToken)
+	store, err := NewVault(ctx, server.URL, "cubbyhole/", rootToken)
 	require.NoError(b, err)
 
 	// Give each timed read its own token. Setup and boot traffic are excluded
