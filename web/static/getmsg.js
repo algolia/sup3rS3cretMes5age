@@ -144,8 +144,9 @@ newMessageButton.addEventListener('click', async function() {
 });
 
 async function redeem(token, signal) {
+    let response;
     try {
-        const response = await fetch('/secret/redeem', {
+        response = await fetch('/secret/redeem', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ token }),
@@ -153,24 +154,29 @@ async function redeem(token, signal) {
             redirect: 'error',
             signal
         });
-        if (!response.ok) {
-            return { status: response.status };
-        }
-        let data;
-        try {
-            data = await response.json();
-        } catch {
-            // A malformed body is a service failure, not a lost connection.
-            return {};
-        }
+    } catch {
+        // The request never completed: report a connection failure, not
+        // a server-side one. Details stay out of the UI and logs.
+        return { network: true };
+    }
+    if (!response.ok) {
+        return { status: response.status };
+    }
+    let body;
+    try {
+        body = await response.text();
+    } catch {
+        // Headers arrived but the transfer stopped mid-body: the service
+        // never delivered a complete response.
+        return { network: true };
+    }
+    try {
+        const data = JSON.parse(body);
         if (typeof data?.msg === 'string') {
             return { msg: data.msg };
         }
     } catch {
-        // The request may never have reached the service: report a
-        // connection failure, not a server-side one. Details stay out of
-        // the UI and logs.
-        return { network: true };
+        // A malformed body is a service failure, not a lost connection.
     }
     return {};
 }
