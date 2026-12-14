@@ -63,7 +63,7 @@ RUN set -eu && \
     done && \
     ls -l && \
     if [ -d locales ]; then \
-      for fi in locales/*.json; do \
+      for fi in locales/*.json *.json icons/*.json; do \
         node-minify --compressor jsonminify --input "$fi" --output "${fi%.json}.min.json" && mv "${fi%.json}.min.json" "$fi"; \
       done && \
       ls -l locales; \
