@@ -24,10 +24,10 @@ module.exports = async ({ page, context }) => {
     return route.fulfill({ json: { msg: fixture } });
   });
 
-  const open = async (withFile = false) => {
+  const open = async (withFile = false, lang = 'en') => {
     reads.length = 0;
     const fragment = withFile ? '#token=fixture-text&filetoken=fixture-file&filename=fixture.bin' : '#token=fixture-text';
-    await page.goto('/getmsg?lang=en' + fragment, { waitUntil: 'networkidle' });
+    await page.goto(`/getmsg?lang=${lang}` + fragment, { waitUntil: 'networkidle' });
     assert.equal(reads.length, 0);
   };
   const assertTextUnavailable = async selector => {
@@ -44,14 +44,32 @@ module.exports = async ({ page, context }) => {
     assert.deepEqual(reads, ['fixture-text']);
   };
 
-  for (const [response, selector] of [[404, '#message-unavailable'], [400, '#message-unavailable'], [429, '#reveal-rate-limited']]) {
+  for (const [response, selector] of [[404, '#message-unavailable'], [400, '#message-unavailable'], [500, '#reveal-service-error']]) {
     status = response;
     await open(true);
     await assertTextUnavailable(selector);
   }
+
+  // A rate limit rejects the request before the token is consumed: the
+  // captured link must survive so the recipient can retry.
+  status = 429;
+  await open();
+  await reveal.press('Enter');
+  const rateLimited = page.locator('#reveal-rate-limited');
+  await rateLimited.waitFor();
+  assert.equal(await reveal.isEnabled(), true);
+  assert.equal(await page.locator('#reveal-panel').isVisible(), true);
+  await message.waitFor({ state: 'hidden' });
+  assert.deepEqual(reads, ['fixture-text']);
+  status = 200;
+  await reveal.press('Enter');
+  await message.waitFor();
+  assert.equal(await message.inputValue(), fixture);
+  assert.deepEqual(reads, ['fixture-text', 'fixture-text']);
+
   await page.locator('#language-select').selectOption('de');
   await page.waitForFunction(() => document.documentElement.lang === 'de');
-  assert.match(await page.locator('#reveal-rate-limited').textContent(), /^Zu viele Anfragen/);
+  assert.match(await rateLimited.textContent(), /^Zu viele Anfragen/);
 
   status = 'offline';
   await open();
@@ -66,9 +84,10 @@ module.exports = async ({ page, context }) => {
   status = 200;
   for (const invalid of [false, true]) {
     invalidAttachment = invalid;
-    await open(true);
+    await open(true, 'de');
     await reveal.press('Enter');
     await attachment.waitFor();
+    assert.match(await attachment.textContent(), /Anhang/);
     assert.equal(await message.inputValue(), fixture);
     await copy.waitFor();
     await page.waitForLoadState('networkidle');
