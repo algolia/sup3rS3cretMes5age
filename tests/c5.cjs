@@ -8,6 +8,7 @@ module.exports = async ({ page, context }) => {
   const fixture = 'Disposable message remains readable';
   let status = 404;
   let invalidAttachment = false;
+  let malformed = false;
   const reads = [];
   let downloads = 0;
   page.on('download', () => downloads++);
@@ -15,6 +16,9 @@ module.exports = async ({ page, context }) => {
     const { token } = route.request().postDataJSON();
     reads.push(token);
     if (status === 'offline') return route.abort('internetdisconnected');
+    if (malformed) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: 'not json' });
+    }
     if (token === 'fixture-file' && invalidAttachment) {
       return route.fulfill({ json: { msg: '<invalid attachment>' } });
     }
@@ -50,6 +54,13 @@ module.exports = async ({ page, context }) => {
     await assertTextUnavailable(selector);
   }
 
+  // A malformed 2xx body is a service failure, not a connection problem.
+  status = 200;
+  malformed = true;
+  await open();
+  await assertTextUnavailable('#reveal-service-error');
+  malformed = false;
+
   // A rate limit rejects the request before the token is consumed: the
   // captured link must survive so the recipient can retry.
   status = 429;
@@ -65,6 +76,8 @@ module.exports = async ({ page, context }) => {
   await reveal.press('Enter');
   await message.waitFor();
   assert.equal(await message.inputValue(), fixture);
+  await rateLimited.waitFor({ state: 'hidden' });
+  await copy.waitFor();
   assert.deepEqual(reads, ['fixture-text', 'fixture-text']);
 
   await page.locator('#language-select').selectOption('de');
