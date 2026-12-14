@@ -47,6 +47,9 @@ type vault struct {
 	prefix string
 	// token is the effective service token pinned at startup.
 	token string
+	// childPolicies are the policies attached to each one-time token; they
+	// must never include a policy that can create tokens.
+	childPolicies []string
 	// httpTimeout overrides the per-request Vault API timeout (tests inject
 	// a smaller value); zero means the vaultHTTPTimeout default.
 	httpTimeout time.Duration
@@ -60,8 +63,11 @@ type vault struct {
 // service cannot store or retrieve secrets without a working Vault connection,
 // so failing loudly is preferable to serving 500s until the first request
 // hits the broken client.
-func NewVault(ctx context.Context, address string, prefix string, token string) (*vault, error) {
-	v := &vault{address: address, prefix: prefix, token: token}
+func NewVault(ctx context.Context, address string, prefix string, token string, childPolicies ...string) (*vault, error) {
+	v := &vault{address: address, prefix: prefix, token: token, childPolicies: childPolicies}
+	if len(v.childPolicies) == 0 {
+		v.childPolicies = []string{"default"}
+	}
 
 	c, err := v.newVaultClient()
 	if err != nil {
@@ -317,9 +323,10 @@ func (v vault) createOneTimeToken(ttl string) (string, error) {
 		// are requested. The one-time token is given to the message
 		// recipient, so it must not inherit the service policy (notably
 		// auth/token/create) — that would let the recipient mint further
-		// tokens and defeat the two-use guarantee. default supplies the
-		// token's own cubbyhole.
-		Policies: []string{"default"},
+		// tokens and defeat the two-use guarantee. The default supplies the
+		// token's own cubbyhole; a custom storage prefix needs a storage-only
+		// policy in SUPERSECRETMESSAGE_VAULT_CHILD_TOKEN_POLICIES.
+		Policies: v.childPolicies,
 	})
 	if err != nil {
 		return "", err

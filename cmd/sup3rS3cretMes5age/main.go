@@ -40,7 +40,7 @@ func main() {
 
 	// Create server with handlers; fail loudly if Vault is unreachable or
 	// the token is invalid rather than serving errors to every request.
-	store, err := internal.NewVault(ctx, "", conf.VaultPrefix, "")
+	store, err := internal.NewVault(ctx, "", conf.VaultPrefix, "", conf.VaultChildTokenPolicies...)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Vault initialization failed: %v\n", err)
 		os.Exit(1)

@@ -575,6 +575,47 @@ func TestStoreCreatesDefaultOnlyOneTimeToken(t *testing.T) {
 	assert.Error(t, err)
 }
 
+// TestStoreUsesConfiguredChildTokenPolicies pins the custom-prefix path: a
+// storage-only policy (no auth/token/create) reaches the one-time tokens, so
+// writes outside cubbyhole keep working without restoring policy inheritance.
+func TestStoreUsesConfiguredChildTokenPolicies(t *testing.T) {
+	ln, c := createTestVault(t)
+	defer func() { _ = ln.Close() }()
+
+	require.NoError(t, c.Sys().PutPolicy("ssm-storage", `
+path "secret/test/*" { capabilities = ["create", "read", "update"] }`))
+	policy, err := os.ReadFile("../deploy/vault-policy.hcl")
+	require.NoError(t, err)
+	require.NoError(t, c.Sys().PutPolicy("sup3rs3cretmes5age", string(policy)))
+
+	parent, err := c.Auth().Token().Create(&api.TokenCreateRequest{
+		Policies: []string{"sup3rs3cretmes5age", "ssm-storage", "default"},
+		Period:   "720h",
+		NoParent: true,
+	})
+	require.NoError(t, err)
+
+	v, err := NewVault(t.Context(), c.Address(), "secret/test/", parent.Auth.ClientToken, "ssm-storage")
+	require.NoError(t, err)
+
+	token, err := v.Store("custom prefix", "")
+	require.NoError(t, err)
+
+	lookup, err := c.Auth().Token().Lookup(token)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []interface{}{"default", "ssm-storage"}, lookup.Data["policies"])
+
+	// The storage policy must not grant token creation. Query as the admin:
+	// asking with the one-time token itself would spend its remaining use.
+	caps, err := c.Sys().Capabilities(token, "auth/token/create")
+	require.NoError(t, err)
+	assert.NotContains(t, caps, "update")
+
+	msg, err := v.Get(token)
+	require.NoError(t, err)
+	assert.Equal(t, "custom prefix", msg)
+}
+
 // TestRenewTokenStopsOnContextCancel pins the shutdown path of the renewal
 // lifecycle: with a renewable token whose watcher is running, cancelling the
 // context must stop the watcher and make renewToken return (no deadlock, no
