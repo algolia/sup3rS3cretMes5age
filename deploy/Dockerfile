@@ -49,7 +49,7 @@ RUN node -e "const fs=require('fs');const langs=fs.readdirSync('static/locales')
 # bare cd) switches into static/ — hadolint DL3003.
 WORKDIR /app/static
 RUN set -eu && \
-    for fi in utils.js index.js getmsg.js; \
+    for fi in utils.js index.js getmsg.js theme.js; \
     do \
       node-minify --compressor terser --input "$fi" --output "min.$fi" && mv "min.$fi" "$fi"; \
     done && \

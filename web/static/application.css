@@ -1,4 +1,7 @@
 :root {
+  /* Both schemes are explicit: the light preference must also set the UA
+     color scheme, or native controls follow a dark system preference. */
+  color-scheme: light;
   --ink: #172338;
   --muted: #53647b;
   --surface: #fff;
