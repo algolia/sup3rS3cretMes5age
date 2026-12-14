@@ -36,21 +36,36 @@ document.addEventListener('DOMContentLoaded', function() {
     return maxFileBytes > 0 && fileInput.files[0]?.size > maxFileBytes;
   }
 
+  // File sizes scale to human units (B, KB, MB, GB, TB); the number keeps
+  // the page's locale formatting (grouping, decimal separator) and the
+  // unit symbols come from the locale files.
+  const sizeUnits = [
+    ['size_unit_b', 'B'], ['size_unit_kb', 'KB'], ['size_unit_mb', 'MB'],
+    ['size_unit_gb', 'GB'], ['size_unit_tb', 'TB']
+  ];
+  function formatFileSize(bytes) {
+    let value = bytes;
+    let unit = 0;
+    while (value >= 1024 && unit < sizeUnits.length - 1) {
+      value /= 1024;
+      unit += 1;
+    }
+    const number = new window.Intl.NumberFormat(document.documentElement.lang, {
+      maximumFractionDigits: 1
+    }).format(value);
+    return number + ' ' + translate(sizeUnits[unit][0], sizeUnits[unit][1]);
+  }
+
   function updateUploadFeedback() {
     const selectedFile = fileInput.files[0];
     const oversized = attachmentExceedsLimit();
-    const formatBytes = new window.Intl.NumberFormat(document.documentElement.lang, {
-      style: 'unit',
-      unit: 'byte',
-      unitDisplay: 'short'
-    });
 
     fileSize.hidden = !selectedFile && !maxFileBytes;
     const size = selectedFile
-      ? translate('attachment_size', 'File size: {size}').replace('{size}', formatBytes.format(selectedFile.size))
+      ? translate('attachment_size', 'File size: {size}').replace('{size}', formatFileSize(selectedFile.size))
       : '';
     const limit = maxFileBytes
-      ? translate('attachment_limit', 'Maximum file size: {size}').replace('{size}', formatBytes.format(maxFileBytes))
+      ? translate('attachment_limit', 'Maximum file size: {size}').replace('{size}', formatFileSize(maxFileBytes))
       : '';
     fileSize.textContent = [size, limit].filter(Boolean).join(' · ');
 

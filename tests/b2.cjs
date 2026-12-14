@@ -65,4 +65,14 @@ module.exports = async ({ page }) => {
   await submit.click();
   await page.locator('#url').waitFor();
   assert.equal(uploads, 4);
+
+  config = { maxFileBytes: 786432 };
+  await page.goto('/msg?lang=en');
+  await feedback.filter({ hasText: 'Maximum file size: 768 KB' }).waitFor();
+  await selectFile(1536);
+  assert.match(await feedback.textContent(), /File size: 1\.5 KB/);
+  await selectFile(1572864);
+  assert.match(await feedback.textContent(), /File size: 1\.5 MB/);
+  assert.match(await feedback.textContent(), /Maximum file size: 768 KB/);
+  await error.filter({ hasText: 'The file is too large' }).waitFor();
 };
