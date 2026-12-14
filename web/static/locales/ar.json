@@ -1,6 +1,6 @@
 {
   "secret_message": "رسالة سرية",
-  "send_secret_message": "أرسل رسالة سرية للقراءة مرة واحدة فقط",
+  "send_secret_message": "أنشئ رابطًا خاصًا يمكن فتحه مرة واحدة فقط.",
   "paste_message": "الصق رسالتك هنا",
   "upload_file": "رفع ملف سري:",
   "choose_file": "اختيار ملف",

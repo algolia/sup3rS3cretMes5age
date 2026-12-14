@@ -1,6 +1,6 @@
 {
   "secret_message": "Message Secret",
-  "send_secret_message": "Envoyez un message secret à usage unique et en lecture seule",
+  "send_secret_message": "Créez un lien privé qui ne peut être ouvert qu'une seule fois.",
   "paste_message": "Collez votre message ici",
   "upload_file": "Téléverser un fichier secret :",
   "choose_file": "Choisir un fichier",
