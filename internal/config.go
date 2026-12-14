@@ -26,6 +26,10 @@ type conf struct {
 	TLSCertKeyFilepath string
 	// VaultPrefix is the Vault storage path prefix (defaults to "cubbyhole/").
 	VaultPrefix string
+	// VaultChildTokenPolicies are the policies attached to each one-time token
+	// handed to a message recipient (defaults to ["default"]). They must not
+	// include a policy that can mint tokens.
+	VaultChildTokenPolicies []string
 	// AllowedOrigins is the list of allowed CORS origins.
 	AllowedOrigins []string
 	// TrustedProxies is the list of proxy networks (IP or CIDR) whose
@@ -50,6 +54,9 @@ const (
 	TLSCertKeyFilepathVarenv = "SUPERSECRETMESSAGE_TLS_CERT_KEY_FILEPATH"
 	// VaultPrefixenv is the environment variable for Vault storage prefix.
 	VaultPrefixenv = "SUPERSECRETMESSAGE_VAULT_PREFIX"
+	// VaultChildTokenPoliciesenv is the environment variable for the policies
+	// attached to one-time message tokens (comma-separated).
+	VaultChildTokenPoliciesenv = "SUPERSECRETMESSAGE_VAULT_CHILD_TOKEN_POLICIES"
 	// AllowedOriginsVarenv is the environment variable for allowed CORS origins.
 	AllowedOriginsVarenv = "SUPERSECRETMESSAGE_ALLOWED_ORIGINS"
 	// TrustedProxiesVarenv is the environment variable for the trusted proxy networks.
@@ -99,6 +106,15 @@ func LoadConfig() conf {
 
 	if cnf.VaultPrefix == "" {
 		cnf.VaultPrefix = "cubbyhole/"
+	}
+
+	for _, policy := range strings.Split(os.Getenv(VaultChildTokenPoliciesenv), ",") {
+		if policy = strings.TrimSpace(policy); policy != "" {
+			cnf.VaultChildTokenPolicies = append(cnf.VaultChildTokenPolicies, policy)
+		}
+	}
+	if len(cnf.VaultChildTokenPolicies) == 0 {
+		cnf.VaultChildTokenPolicies = []string{"default"}
 	}
 
 	cnf.TrustedProxies = parseTrustedProxies(os.Getenv(TrustedProxiesVarenv))
