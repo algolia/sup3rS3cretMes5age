@@ -2,7 +2,7 @@
   "secret_message": "Tajna wiadomość",
   "send_secret_message": "Utwórz prywatny link, który można otworzyć tylko raz.",
   "paste_message": "Wklej tutaj swoją wiadomość",
-  "upload_file": "Prześlij tajny plik:",
+  "upload_file": "Załącznik (opcjonalny)",
   "choose_file": "Wybierz plik",
   "no_file_chosen": "Nie wybrano pliku",
   "attachment_size": "Rozmiar pliku: {size}",
