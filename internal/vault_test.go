@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -945,4 +947,69 @@ path "secret/test/*" { capabilities = ["create", "read", "update"] }`
 			assert.NotContains(t, out, token)
 		})
 	}
+}
+
+// TestNewVaultExplicitAddressOverridesUnixAgentAddr pins the SDK behavior
+// the shared client config relies on: an explicit Vault address replaces a
+// unix:// VAULT_AGENT_ADDR for the boot client and every reused client, and
+// the transport switches back from the Unix dialer.
+func TestNewVaultExplicitAddressOverridesUnixAgentAddr(t *testing.T) {
+	ln, c := createTestVault(t)
+	t.Cleanup(func() { _ = ln.Close() })
+	t.Setenv(api.EnvVaultAgentAddr, "unix:///tmp/vault-agent-does-not-exist.sock")
+
+	store, err := NewVault(t.Context(), c.Address(), "cubbyhole/", c.Token())
+	require.NoError(t, err)
+
+	token, err := store.Store("message", "5m")
+	require.NoError(t, err)
+	msg, err := store.Get(token)
+	require.NoError(t, err)
+	assert.Equal(t, "message", msg)
+}
+
+// TestUnixSocketClientsUseDedicatedTransports pins that unix:// vault
+// clients never share an HTTP transport: building a second client must not
+// redirect an existing client's dialer to the other socket.
+func TestUnixSocketClientsUseDedicatedTransports(t *testing.T) {
+	listener := func(t *testing.T, name, reply string) string {
+		t.Helper()
+		socket := filepath.Join(t.TempDir(), name)
+		ln, err := net.Listen("unix", socket)
+		require.NoError(t, err)
+		server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"data":{"msg":"`+reply+`"}}`)
+		})}
+		go func() { _ = server.Serve(ln) }()
+		t.Cleanup(func() { _ = server.Close() })
+		return "unix://" + socket
+	}
+	addressA := listener(t, "a.sock", "A")
+	addressB := listener(t, "b.sock", "B")
+
+	t.Setenv(api.EnvVaultAddress, "")
+	t.Setenv(api.EnvVaultAgentAddr, "")
+	storeA := vault{address: addressA, prefix: "cubbyhole/", token: "token-a"}
+	storeB := vault{address: addressB, prefix: "cubbyhole/", token: "token-b"}
+	// Unix addresses keep clientConfig nil, so each client is built from a
+	// fresh api.DefaultConfig().
+	require.Nil(t, storeA.clientConfig)
+
+	clientA, err := storeA.newVaultClient()
+	require.NoError(t, err)
+	secretA, err := clientA.Logical().Read("probe")
+	require.NoError(t, err)
+	require.Equal(t, "A", secretA.Data["msg"])
+
+	clientB, err := storeB.newVaultClient()
+	require.NoError(t, err)
+	secretB, err := clientB.Logical().Read("probe")
+	require.NoError(t, err)
+	require.Equal(t, "B", secretB.Data["msg"])
+
+	// The earlier client must still reach its own socket.
+	secretA, err = clientA.Logical().Read("probe")
+	require.NoError(t, err)
+	assert.Equal(t, "A", secretA.Data["msg"])
 }
