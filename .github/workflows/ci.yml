@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install dependencies
+        run: go mod download
+      - name: Go fmt
+        run: |
+          RES="$(gofmt -s -l .)"
+          if [ -n "${RES}" ]
+          then
+            echo "${RES}"
+            exit 1
+          fi
+      - name: Install golangci-lint
+        # Explicit download + exact-filename checksum match: upstream install.sh
+        # also matches the release's .sbom.json line in checksums.txt and fails.
+        env:
+          GOLANGCI_LINT_VERSION: "2.15.0"
+        run: |
+          F="golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64.tar.gz"
+          U="https://github.com/golangci/golangci-lint/releases/download/v${GOLANGCI_LINT_VERSION}"
+          mkdir -p "$(go env GOPATH)/bin"
+          cd /tmp
+          curl -sSfLO "${U}/${F}"
+          curl -sSfL "${U}/golangci-lint-${GOLANGCI_LINT_VERSION}-checksums.txt" | grep " ${F}\$" | sha256sum -c -
+          tar -xzf "${F}" -C "$(go env GOPATH)/bin" --strip-components=1 \
+            "golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64/golangci-lint"
+      - name: GolangCI Lint
+        # Explicit path: the runner image may ship its own golangci-lint, which
+        # can shadow the pinned one on PATH.
+        run: |
+          "$(go env GOPATH)/bin/golangci-lint" --version
+          "$(go env GOPATH)/bin/golangci-lint" run --verbose
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install dependencies
+        run: go mod download
+      - name: Test
+        run: make test
+
+  jslint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "25.8"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Bump the ESLint pin below together with this key
+          path: ~/.npm
+          key: eslint-9.39.2
+      - name: Install ESLint
+        # Pinned version: an unpinned install lints with whatever release
+        # npm resolves that day, so CI results are not reproducible.
+        run: npm install --no-save eslint@9.39.2
+      - name: Lint JavaScript
+        run: npx eslint --config eslint.config.mjs
+
+  deploy-check:
+    runs-on: ubuntu-latest
+    env:
+      HADOLINT_VERSION: "2.12.0"
+      HELM_VERSION: "3.16.4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Bump tool versions above together with this key: cache keys are
+          # static strings, so they cannot interpolate env vars.
+          path: ~/.local/bin
+          key: deploy-tools-hadolint-2.12.0-helm-3.16.4
+      - name: Install hadolint (Dockerfile linter)
+        # Pinned: lint results change with linter releases, so the check must
+        # be reproducible.
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          if [ ! -x "$HOME/.local/bin/hadolint" ]; then
+            curl -sSfL -o "$HOME/.local/bin/hadolint" \
+              "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-Linux-x86_64"
+            chmod +x "$HOME/.local/bin/hadolint"
+          fi
+          "$HOME/.local/bin/hadolint" --version
+      - name: Check docker compose
+        # The GitHub-hosted runner ships the Docker CLI with the compose plugin.
+        run: docker compose version
+      - name: Install helm
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          if [ ! -x "$HOME/.local/bin/helm" ]; then
+            curl -sSfL "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz" \
+              | tar -xz -C "$HOME/.local/bin" --strip-components=1 linux-amd64/helm
+          fi
+          "$HOME/.local/bin/helm" version --short
+      - name: Lint Dockerfile
+        # A Dockerfile error surfaces here instead of failing the first image
+        # build minutes later (or worse, at deploy time).
+        run: |
+          "$HOME/.local/bin/hadolint" deploy/Dockerfile
+      - name: Validate docker-compose
+        # Validate interpolation with only the dev input. No containers start.
+        run: |
+          VAULT_DEV_ROOT_TOKEN_ID=ci-validation-only \
+          docker compose -f deploy/docker-compose.yml config -q
+      - name: Lint and render Helm charts
+        run: |
+          find deploy/charts -mindepth 1 -maxdepth 1 -type d | while read -r chart; do
+            echo "== lint $chart =="
+            "$HOME/.local/bin/helm" lint "$chart"
+            echo "== render $chart =="
+            "$HOME/.local/bin/helm" template "$chart" >/dev/null
+          done
