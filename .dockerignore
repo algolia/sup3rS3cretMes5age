@@ -3,7 +3,6 @@
 .gitignore
 
 # CI / code review config
-.circleci
 .github
 .codacy.yml
 .golangci.yml

@@ -237,7 +237,7 @@ Other agents (Claude Code, or any coding agent with GitHub access) triage Copilo
 │   ├── Dockerfile                     # Multi-stage container build (minify stage, layer caching)
 │   ├── docker-compose.yml             # Local development stack (Vault + App)
 │   └── charts/supersecretmessage/     # Helm chart for Kubernetes deployment
-├── .circleci/config.yml               # CI pipeline (lint, jslint, test)
+├── .github/workflows/ci.yml           # GitHub Actions CI pipeline (lint, jslint, test, deploy-check)
 ├── .dockerignore                      # Build-context exclusions (VCS, CI, docs, AI-agent config)
 ├── eslint.config.mjs                  # ESLint configuration
 ├── Makefile                           # Build automation
@@ -357,11 +357,11 @@ make stop          # Stop docker-compose services
 make clean         # Remove docker-compose containers
 ```
 
-### CircleCI Pipeline
-The project uses CircleCI with four jobs:
+### GitHub Actions Pipeline
+The project uses GitHub Actions (`.github/workflows/ci.yml`) with four jobs:
 1. **deploy-check**: Check deployment files (Dockerfile, docker-compose, Helm chart) validity
 2. **lint**: Format checking (gofmt), golangci-lint
 3. **jslint**: JavaScript linting via pinned ESLint (see `eslint.config.mjs`)
-4. **test**: Unit tests via `make test`
+4. **test**: Unit tests via `make test` (runs after `lint`)
 
-Pipeline runs on Go 1.27 docker image (`cimg/go:1.27`) for Go jobs and Node 25 (`cimg/node:25.8`) for jslint, and Base image (`cimg/base:2025.09`).
+The workflow runs on `ubuntu-latest` for pull requests and pushes to `master`. Go jobs install the version declared in `go.mod` via `actions/setup-go`; jslint uses Node 25.8 via `actions/setup-node`. golangci-lint, ESLint, hadolint, and Helm are pinned to exact versions for reproducible results.
