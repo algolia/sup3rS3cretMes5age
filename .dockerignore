@@ -6,7 +6,6 @@
 .github
 .codacy.yml
 .golangci.yml
-CODEOWNERS
 
 # Build tooling (image build uses deploy/ explicitly; Go stages need nothing here)
 Makefile
@@ -26,6 +25,24 @@ eslint.config.mjs
 .codeium
 .continue
 .codex
+
+# Editor and OS metadata
+.vscode
+.idea
+**/.DS_Store
+
+# Local artifacts and secrets (mirror .gitignore; not build inputs)
+**/bin
+**/vendor
+**/nginx
+**/.well-known
+**/.env*
+**/*.pem
+**/*.key
+**/*.sarif
+sup3rS3cretMes5age
+sup3rs3cret
+sup3rs3cret-*
 
 # Project files
 LICENSE
